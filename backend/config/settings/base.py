@@ -29,7 +29,7 @@ INSTALLED_APPS = [
     "apps.reader.apps.ReaderConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.explorations.apps.ExplorationsConfig",
-    
+    "apps.games.apps.GamesConfig",
 ]
 
 MIDDLEWARE = [

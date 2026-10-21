@@ -1,5 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import PageStatistics from './components/PageStatistics.vue'
+import { pageVisitEvent } from './lib/pageVisits.js'
 import GraphView from './components/GraphView.vue'
 import JourneyTree from './components/JourneyTree.vue'
 import ArticlePanel from './components/ArticlePanel.vue'
@@ -85,6 +87,8 @@ const selected = ref(null), allVisits = ref([]), currentVisitId = ref(null)
 const neighborhoods = shallowRef({})
 let localVisitId = 0
 const history = computed(() => ancestorPath(allVisits.value, currentVisitId.value))
+const parentVisit = computed(() => history.value.length > 1 ? history.value[history.value.length - 2] : null)
+function backToParent() { if (parentVisit.value) activateVisit(parentVisit.value) }
 const historyIndex = computed(() => history.value.length - 1)
 const journeyDialog = ref(null)
 function chooseTreeVisit(visit) {
@@ -102,6 +106,37 @@ let searchController, graphController, timer, searchVersion = 0, graphVersion = 
 const blocked = computed(() => saving.value || authBusy.value || !sessionReady.value)
 const pageProgress = computed(() => selected.value ? progress.value[`${selected.value.page_id}:${direction.value}`] : null)
 const visibleGraph = computed(() => branchGraph(history.value, neighborhoods.value, direction.value))
+const pageVisitQueue = ref([]), pageVisitError = ref(''), pageVisitSending = ref(false)
+function queuePageVisit(event) {
+  if (!event || event.userId !== user.value?.id) return
+  pageVisitQueue.value.push(event)
+  if (!pageVisitError.value) flushPageVisits()
+}
+async function flushPageVisits() {
+  if (pageVisitSending.value) return
+  pageVisitSending.value = true; pageVisitError.value = ''
+  try {
+    while (pageVisitQueue.value.length) {
+      const event = pageVisitQueue.value[0]
+      if (event.userId !== user.value?.id) { pageVisitQueue.value.shift(); continue }
+      await api('/api/explorations/page-visits/', {method:'POST', body:event.body})
+      if (pageVisitQueue.value[0] === event) pageVisitQueue.value.shift()
+    }
+  } catch (error) {
+    if (pageVisitQueue.value.length) pageVisitError.value = 'Certaines visites n’ont pas été comptabilisées. ' + error.message
+  } finally { pageVisitSending.value = false }
+}
+watch(() => user.value?.id, () => { pageVisitQueue.value = []; pageVisitError.value = '' })
+function showStatistics() {
+  if (blocked.value || pendingVisit.value) return
+  closeSearch(); accountMenuOpen.value = false
+  graphController?.abort(); ++graphVersion; busy.value = false
+  screen.value = 'statistics'
+}
+function leaveStatistics() {
+  screen.value = 'graph'
+  nextTick(loadWindow)
+}
 const date = value => new Date(value).toLocaleString('fr-FR', {dateStyle:'medium', timeStyle:'short'})
 
 async function loadSession() {
@@ -205,8 +240,11 @@ async function loadNeighbors(page = selected.value, dir = direction.value) {
   finally { if (version === graphVersion) busy.value = false }
 }
 function applyPage(page) {
+  const event = pageVisitEvent(user.value, selected.value?.page_id, page.page_id)
+
   graphController?.abort(); ++graphVersion; busy.value = false; graphError.value = ''
   selected.value = {page_id:page.page_id,title:page.title}
+  queuePageVisit(event)
   loadWindow()
 }
 async function loadWindow() {
@@ -255,6 +293,7 @@ async function start(page) {
   } finally { saving.value = false }
 }
 async function selectPage(page) {
+  if (blocked.value || pendingVisit.value || selected.value?.page_id === page.page_id) return
   const ancestor = [...history.value].reverse().find(v => v.page_id === page.page_id)
   if (ancestor) { activateVisit(ancestor); return }
   if (blocked.value || pendingVisit.value || selected.value?.page_id === page.page_id) return
@@ -358,6 +397,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
     <header class="topbar" :class="{'search-expanded': searchExpanded}">
       <a class="wordmark" href="/" @click.prevent="goHome">Wikipath</a>
       <div v-if="!home" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
+        <button class="mobile-search-trigger" type="button" aria-label="Rechercher un article" @click="openSearch('header'); nextTick(() => headerInput?.focus())"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <label class="sr-only" for="search">Rechercher une page Wikipédia</label>
         <div class="search-field" @click="openSearch('header'); headerInput?.focus()"><span aria-hidden="true">⌕</span><input ref="headerInput" id="search" @click="openSearch('header')" v-model="query" type="search" autocomplete="off" placeholder="Rechercher une page Wikipédia…" /></div>
         <div v-if="activeSearch === 'header' && query.trim().length >= 3" class="suggestions">
@@ -367,11 +407,12 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
       </div>
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
         <template v-if="user">
-          <button ref="accountToggle" class="account-toggle" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
-            <span class="account-username" :title="user.username">{{ user.username }}</span><span aria-hidden="true">⌄</span>
+          <button ref="accountToggle" class="account-toggle" :aria-label="'Compte de ' + user.username" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
+            <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span><span aria-hidden="true">⌄</span>
           </button>
           <div v-if="accountMenuOpen" id="account-dropdown" class="account-dropdown">
             <button :disabled="blocked" @click="closeAccountMenu(); showHistory()">Historique</button>
+            <button :disabled="blocked || !!pendingVisit" @click="showStatistics">Statistiques</button>
             <button :disabled="blocked || !!pendingVisit" @click="closeAccountMenu(); signOut()">Se déconnecter</button>
           </div>
         </template>
@@ -380,7 +421,10 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
     </header>
     <div v-if="accountError" class="app-notice" role="alert">{{ accountError }} <button @click="loadSession">Réessayer</button></div>
     <div v-if="saveError" class="app-notice" role="alert">{{ saveError }} <template v-if="pendingVisit"><button :disabled="saving" @click="retryVisit">Réessayer l’enregistrement</button><button :disabled="saving" @click="showHistory">Ouvrir l’historique pour reprendre</button><button :disabled="saving" @click="openAuth">Se reconnecter</button></template></div>
+    <div v-if="pageVisitError" class="app-notice" role="alert">{{ pageVisitError }} <button :disabled="pageVisitSending" @click="flushPageVisits">Réessayer le comptage</button></div>
     <div v-if="saving" class="app-notice" role="status">Enregistrement / chargement du parcours…</div>
+
+    <PageStatistics v-if="screen === 'statistics'" :user="user" :has-selection="!!selected" @back="leaveStatistics" @login="openAuth" />
 
     <section v-if="screen === 'history'" class="saved-history">
       <div class="history-heading"><div><p class="history-eyebrow">VOTRE ESPACE</p><h1>Historique des explorations</h1></div><button @click="screen = 'graph'">Retour au graphe</button></div>
@@ -402,9 +446,13 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
 
     <div v-show="screen === 'graph'" class="workspace" :style="{'--reader-height': selected && !readingMode ? readerLayout.height + 'px' : '0px'}" :class="{'home-workspace': home, 'reading-mode':readingMode}">
       <aside v-if="selected" class="journey" :class="{'is-collapsed':journeyCollapsed}" aria-label="Parcours actuel"><h2><button class="journey-toggle" type="button" :aria-expanded="!journeyCollapsed" aria-controls="desktop-journey" :aria-label="journeyCollapsed ? 'Déplier le parcours' : 'Replier le parcours'" @click="journeyCollapsed = !journeyCollapsed"><span>Parcours</span><span aria-hidden="true">{{ journeyCollapsed ? '›' : '‹' }}</span></button></h2><p v-if="!history.length" class="muted">Votre exploration commence ici.</p>
-        <ol ref="journeyList" class="mobile-journey-trail"><li v-for="(page,index) in history" :key="index" :class="{active:index === historyIndex}"><button :disabled="blocked || !!pendingVisit" :aria-current="index === historyIndex ? 'step' : undefined" @click="activateVisit(page)"><span class="history-dot"></span><span>{{ page.title }}</span></button></li></ol>
+        <nav class="mobile-journey-bar" aria-label="Parcours actuel">
+          <button type="button" class="mobile-parent" :disabled="!parentVisit || blocked || !!pendingVisit" :aria-label="parentVisit ? 'Revenir à ' + parentVisit.title : 'Aucune étape précédente'" @click="backToParent"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg></button>
+          <span class="mobile-current-title" :title="selected.title">{{ selected.title }}</span>
+          <button type="button" class="mobile-tree" :aria-label="'Voir le parcours complet, ' + allVisits.length + ' visites'" @click="journeyDialog.showModal()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="4" r="2"/><circle cx="6" cy="20" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 6v12m0-6h6a6 6 0 0 0 6-2"/></svg></button>
+        </nav>
         <div id="desktop-journey" class="desktop-journey-tree" data-journey-scroll tabindex="0" aria-label="Défilement du parcours"><JourneyTree :compact="journeyCollapsed" :visits="allVisits" :current-id="currentVisitId" :disabled="blocked || !!pendingVisit" @select="activateVisit" /></div>
-        <button class="open-journey-tree" @click="journeyDialog.showModal()">Voir le parcours ({{ allVisits.length }})</button>
+
       </aside>
       <section v-if="!readingMode" class="explorer" aria-label="Exploration du graphe"><div class="graph-area">
         <GraphView v-if="screen === 'graph' && selected" ref="graph" :layout-key="journeyCollapsed" :nodes="visibleGraph.nodes" :edges="visibleGraph.edges" :selected="selected?.page_id" @select="navigateGraph" />
@@ -434,8 +482,9 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
               <button v-for="item in starters" :key="item.title" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">↗</span></button>
             </div>
           </section>
+          <div v-if="home" class="statistics-home-link"><button :disabled="blocked" @click="showStatistics">Voir les pages les plus visitées →</button></div>
         </section>
-        <div v-if="selected" class="graph-toolbar"><span class="neighbor-counter" role="status">{{ visibleGraph.navigable.size.toLocaleString('fr-FR') }} / {{ pageProgress?.total_neighbors == null ? '…' : pageProgress.total_neighbors.toLocaleString('fr-FR') }} voisins</span><button :disabled="busy || pageProgress?.has_more === false || pageProgress?.capped" @click="loadNeighbors()">{{ busy ? 'Chargement…' : pageProgress?.capped ? 'Limite de 80 voisins chargés' : pageProgress?.has_more === false ? 'Tous les voisins chargés' : pageProgress ? 'Charger 20 de plus' : 'Charger les voisins' }}</button><button @click="graph?.fit()">Recentrer</button></div>
+        <div v-if="selected" class="graph-toolbar"><span class="neighbor-counter" role="status">{{ visibleGraph.navigable.size.toLocaleString('fr-FR') }} / {{ pageProgress?.total_neighbors == null ? '…' : pageProgress.total_neighbors.toLocaleString('fr-FR') }} voisins</span><button class="load-neighbors-button" :aria-label="busy ? 'Chargement des voisins' : 'Charger 20 voisins supplémentaires'" :disabled="busy || pageProgress?.has_more === false || pageProgress?.capped" @click="loadNeighbors()"><span class="desktop-control-label">{{ busy ? 'Chargement…' : pageProgress?.capped ? 'Limite de 80 voisins chargés' : pageProgress?.has_more === false ? 'Tous les voisins chargés' : pageProgress ? 'Charger 20 de plus' : 'Charger les voisins' }}</span><span class="mobile-control-label">{{ busy ? '…' : pageProgress?.has_more === false || pageProgress?.capped ? '✓' : '+20' }}</span></button><button class="recenter-button" aria-label="Recentrer sur la page courante" @click="graph?.fit()"><span class="desktop-control-label">Recentrer</span><svg class="mobile-control-label" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button></div>
         <div v-if="graphError" class="graph-error" role="alert">{{ graphError }} <button @click="loadNeighbors()">Réessayer</button></div>
         <div v-if="selected" class="graph-caption"><span>{{ visibleGraph.nodes.length }} pages visibles · {{ visibleGraph.edges.length }} liens</span><span>Cliquez sur une page voisine pour continuer. · Glissez pour déplacer, faites défiler pour zoomer.</span></div>
       </div><div v-if="selected" class="reader-space" :style="{height:readerLayout.height+'px'}" aria-hidden="true"></div></section>
@@ -507,3 +556,9 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
 
 
 <style src="./home.css"></style>
+
+<style src="./mobile.css"></style>
+
+<style scoped>
+.statistics-home-link{margin-top:24px;text-align:left}.statistics-home-link button{border:0;text-decoration:underline;font-size:13px;color:#54595d}@media(max-width:650px){.statistics-home-link{margin-top:16px}.statistics-home-link button{min-height:44px}}
+</style>

@@ -1,4 +1,4 @@
-/* Identité encyclopédique ; polices locales, sans téléchargement externe. */
+/* IdentitÃ© encyclopÃ©dique ; polices locales, sans tÃ©lÃ©chargement externe. */
 :root { font-family:Arial,Helvetica,sans-serif; color:#202122; background:#fff; }
 h1,h2,.wordmark,.reader-title,.article-toggle h2,.journey-card-title,.starter-title { font-family:'Linux Libertine',Georgia,Times,serif; font-weight:400; }
 button,input,select,textarea { font-family:Arial,Helvetica,sans-serif; }
@@ -67,8 +67,8 @@ button,input,select,textarea { font-family:Arial,Helvetica,sans-serif; }
 }
 @media(prefers-reduced-motion:reduce) { .starter-track { scroll-behavior:auto; } }
 
-/* Typographie commune : accueil, historique, détail et compte.
-   Les sélecteurs explicites remplacent les anciens raccourcis `font`. */
+/* Typographie commune : accueil, historique, dÃ©tail et compte.
+   Les sÃ©lecteurs explicites remplacent les anciens raccourcis `font`. */
 :root {
   --wiki-font-heading: 'Linux Libertine', Georgia, Times, serif;
   --wiki-font-body: Arial, Helvetica, sans-serif;
@@ -135,13 +135,15 @@ button,input,select,textarea { font-family:Arial,Helvetica,sans-serif; }
   .account-dialog h2 { font-size:24px; }
 }
 
-/* Recherche active : fermeture au clic extérieur gérée par App.vue.
-   Les dimensions habituelles de l’en-tête ordinateur sont conservées. */
+/* Recherche active : fermeture au clic extÃ©rieur gÃ©rÃ©e par App.vue.
+   Les dimensions habituelles de lâ€™en-tÃªte ordinateur sont conservÃ©es. */
 .app-shell .topbar { position:relative; z-index:20; }
+@media (max-width:650px) {
 .app-shell .topbar.search-expanded .wordmark,
 .app-shell .topbar.search-expanded .account-actions { display:none; }
 .app-shell .topbar.search-expanded .header-search {
   flex:1 1 100%; max-width:none; width:100%;
+}
 }
 .topbar .header-search .suggestions { max-height:min(60dvh,440px); }
 @media(max-width:650px) {
@@ -168,7 +170,7 @@ button,input,select,textarea { font-family:Arial,Helvetica,sans-serif; }
   .app-shell .topbar .account-actions button { font-size:10px; padding-inline:3px; }
 }
 
-/* Menu de compte commun au mobile et à l’ordinateur. */
+/* Menu de compte commun au mobile et Ã  lâ€™ordinateur. */
 .app-shell .topbar .account-actions { position:relative; }
 .app-shell .topbar .account-toggle {
   display:flex; align-items:center; gap:8px; min-height:44px;

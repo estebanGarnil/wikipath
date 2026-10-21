@@ -55,3 +55,36 @@ class ExplorationVisitSerializer(serializers.ModelSerializer):
             "visited_at",
         ]
         read_only_fields = fields
+
+class LinkTraversalCreateSerializer(serializers.Serializer):
+    event_id = serializers.UUIDField()
+
+    source_visit_id = serializers.IntegerField(
+        min_value=1,
+        max_value=9223372036854775807,
+    )
+
+    target_page_id = serializers.IntegerField(
+        min_value=1,
+        max_value=9223372036854775807,
+    )
+
+class LinkStatisticsQuerySerializer(serializers.Serializer):
+    scope = serializers.ChoiceField(
+        choices=["all", "me"],
+        default="all"
+    )
+
+class PageVisitCreateSerializer(serializers.Serializer):
+    event_id = serializers.UUIDField()
+    page_id = serializers.IntegerField(
+        min_value=1,
+        max_value=9223372036854775807,
+    )
+
+
+class PageStatisticsQuerySerializer(serializers.Serializer):
+    scope = serializers.ChoiceField(
+        choices=["all", "me"],
+        default="all",
+    )

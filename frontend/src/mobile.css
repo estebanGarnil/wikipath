@@ -1,0 +1,41 @@
+/* Compact controls are limited to phone-sized viewports. */
+.mobile-journey-bar,.mobile-search-trigger,.mobile-account-icon,.mobile-control-label{display:none}
+@media(max-width:650px){
+ .app-shell .topbar{height:64px;min-height:64px;padding-block:8px;margin-inline:16px;gap:8px;flex-wrap:nowrap}
+ .app-shell .topbar .wordmark{font-size:24px}
+ .app-shell .topbar:not(.search-expanded) .header-search{order:initial;flex:0 0 44px;width:44px;min-width:44px;max-width:44px;margin-left:auto}
+ .app-shell .topbar:not(.search-expanded) .header-search .search-field{display:none}
+ .app-shell .topbar:not(.search-expanded) .mobile-search-trigger{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;padding:8px}
+ .app-shell .topbar.search-expanded .mobile-search-trigger{display:none}
+ .app-shell .topbar .account-actions{margin-left:0}
+ .app-shell.is-home .topbar .account-actions{margin-left:auto}
+ .app-shell .topbar .account-toggle{width:44px;height:44px;justify-content:center;padding:8px}
+ .app-shell .topbar .account-toggle .account-username,
+ .app-shell .topbar .account-toggle>span[aria-hidden]{display:none}
+ .app-shell .topbar .mobile-account-icon{display:block}
+ .app-shell .workspace{padding:8px 16px 0;gap:8px;min-width:0}
+ .app-shell .workspace>.journey{width:100%;min-width:0;max-width:100%;padding:0;margin:0}
+ .app-shell .journey .mobile-journey-bar{display:flex;align-items:center;gap:8px;height:48px;min-width:0;border-bottom:1px solid #eaecf0}
+ .app-shell .journey .mobile-journey-bar button{position:static;flex:0 0 44px;display:flex;align-items:center;justify-content:center;width:44px;min-width:44px;height:44px;padding:8px;margin:0;border:0;background:transparent}
+ .mobile-current-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 14px/20px Arial,Helvetica,sans-serif}
+ .app-shell .journey .mobile-parent:disabled{opacity:.25}
+ .app-shell .graph-toolbar{left:0;right:0;top:0;gap:8px;font-size:12px;align-items:center}
+ .app-shell .graph-toolbar .neighbor-counter{font-size:12px;padding:8px 0}
+ .app-shell .graph-toolbar button{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px;border:1px solid #c8ccd1}
+ .app-shell .graph-toolbar .recenter-button{margin-left:auto;border:0}
+ .app-shell .graph-toolbar .desktop-control-label{display:none}
+ .app-shell .graph-toolbar .mobile-control-label{display:block}
+ .app-shell .graph-caption{display:none}
+ .app-shell .graph-error{top:56px}
+ .app-shell .workspace>.reader-panel{left:16px;right:16px}
+ .app-shell .workspace.reading-mode>.reader-panel{left:auto;right:auto}
+ .app-shell .reader-panel .article-toggle{padding:12px 16px;min-height:56px}
+ .app-shell .reader-title{font-size:20px}
+}
+
+/* More room for article text in full reading mode on phones. */
+@media(max-width:650px){
+  .app-shell .workspace.reading-mode{padding-inline:8px}
+  .app-shell .workspace.reading-mode>.reader-panel .reader-body{padding-inline:12px;scrollbar-gutter:auto}
+  .app-shell .workspace.reading-mode>.reader-panel .reader-follow-status{padding-inline:12px}
+}
