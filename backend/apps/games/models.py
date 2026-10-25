@@ -252,12 +252,18 @@ class GameMove(models.Model):
     target_page_id = models.PositiveBigIntegerField()
     target_page_title = models.TextField()
 
+    back_to_position = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+    )
+
     kind = models.CharField(
         max_length=8,
         choices=Kind.choices,
         default=Kind.LINK,
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
 
     class Meta:
         ordering = ["position"]

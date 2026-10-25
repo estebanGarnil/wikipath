@@ -13,7 +13,7 @@ export async function api(url, { method = 'GET', body, signal } = {}) {
   if (!response.ok) {
     if (response.status === 403) csrf = ''
     const flatten = value => typeof value === 'string' ? value : Array.isArray(value) ? value.map(flatten).join(' ') : value && typeof value === 'object' ? Object.entries(value).map(([k,v]) => `${k === 'detail' ? '' : k + ' : '}${flatten(v)}`).join('\n') : ''
-    const error = new Error(flatten(data) || `La requête a échoué (${response.status}).`)
+    const error = new Error((typeof data?.detail === 'string' ? data.detail : flatten(data)) || `La requête a échoué (${response.status}).`)
     error.status = response.status
     throw error
   }

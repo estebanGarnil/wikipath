@@ -13,7 +13,16 @@ from .serializers import (
     GameSerializer,
     SoloCreateSerializer,
 )
-from .services import create_solo, get_solo
+from .services import create_solo, get_solo, get_solo_leaderboard
+
+from apps.graph.views import GraphAPIView
+
+from .serializers import GameMoveCreateSerializer, LeaderboardEntrySerializer
+from .services import move_solo, abandon_solo
+
+from django.shortcuts import get_object_or_404
+
+from .pagination import LeaderboardPagination
 
 
 def game_response(game, participant, now):
@@ -72,9 +81,92 @@ class SoloDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, game_id):
-        game, participant, now = get_solo(
+        game, participant, now, navigation = get_solo(
             user=request.user,
             game_id=game_id,
         )
 
-        return Response(game_response(game, participant, now))
+        payload = game_response(game, participant, now)
+        payload["navigation"] = navigation
+
+        return Response(payload)
+
+
+@method_decorator(never_cache, name="dispatch")
+class SoloMoveView(GraphAPIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, game_id):
+        serializer = GameMoveCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        game, participant, move, created, now, error = move_solo(
+            user=request.user,
+            game_id=game_id,
+            **serializer.validated_data,
+        )
+
+        payload = game_response(game, participant, now)
+        payload["move"] = (
+            {
+                "request_id": str(move.request_id),
+                "position": move.position,
+                "source_page_id": move.source_page_id,
+                "target_page_id": move.target_page_id,
+                "target_page_title": move.target_page_title,
+                "kind": move.kind,
+                "back_to_position": move.back_to_position,
+            }
+            if move is not None
+            else None
+        )
+        payload["created"] = created
+
+        if error is not None:
+            payload["detail"] = error
+            return Response(payload, status=409)
+
+        return Response(payload, status=201 if created else 200)
+
+@method_decorator(never_cache, name="dispatch")
+class SoloAbandonView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, game_id):
+        game, participant, abandoned_now, now = abandon_solo(
+            user=request.user,
+            game_id=game_id,
+        )
+
+        payload = game_response(game, participant, now)
+        payload["abandoned_now"] = abandoned_now
+
+        return Response(payload)
+
+@method_decorator(never_cache, name="dispatch")
+class SoloLeaderboardView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [AllowAny]
+
+    def get(self, request, challenge_id):
+        challenge = get_object_or_404(Challenge, pk=challenge_id)
+        queryset = get_solo_leaderboard(challenge)
+
+        paginator = LeaderboardPagination()
+        page = paginator.paginate_queryset(
+            queryset,
+            request,
+            view=self,
+        )
+
+        entries = LeaderboardEntrySerializer(page, many=True).data
+        first_rank = paginator.page.start_index()
+
+        results = [
+            {"rank": first_rank + index, **entry}
+            for index, entry in enumerate(entries)
+        ]
+
+        return paginator.get_paginated_response(results)

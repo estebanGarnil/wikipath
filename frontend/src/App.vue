@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import GameHub from './components/GameHub.vue'
 import PageStatistics from './components/PageStatistics.vue'
 import { pageVisitEvent } from './lib/pageVisits.js'
 import GraphView from './components/GraphView.vue'
@@ -127,6 +128,12 @@ async function flushPageVisits() {
   } finally { pageVisitSending.value = false }
 }
 watch(() => user.value?.id, () => { pageVisitQueue.value = []; pageVisitError.value = '' })
+function showGames() {
+  if (blocked.value || pendingVisit.value) return
+  closeSearch(); accountMenuOpen.value = false
+  graphController?.abort(); ++graphVersion; busy.value = false
+  screen.value = 'games'
+}
 function showStatistics() {
   if (blocked.value || pendingVisit.value) return
   closeSearch(); accountMenuOpen.value = false
@@ -396,7 +403,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
   <main class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
     <header class="topbar" :class="{'search-expanded': searchExpanded}">
       <a class="wordmark" href="/" @click.prevent="goHome">Wikipath</a>
-      <div v-if="!home" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
+      <div v-if="!home && screen !== 'games'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
         <button class="mobile-search-trigger" type="button" aria-label="Rechercher un article" @click="openSearch('header'); nextTick(() => headerInput?.focus())"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <label class="sr-only" for="search">Rechercher une page Wikipédia</label>
         <div class="search-field" @click="openSearch('header'); headerInput?.focus()"><span aria-hidden="true">⌕</span><input ref="headerInput" id="search" @click="openSearch('header')" v-model="query" type="search" autocomplete="off" placeholder="Rechercher une page Wikipédia…" /></div>
@@ -405,12 +412,14 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
           <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">↗</span></button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
         </div>
       </div>
+      <span v-if="screen === 'games'" class="game-header-label">Contre-la-montre</span>
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
         <template v-if="user">
           <button ref="accountToggle" class="account-toggle" :aria-label="'Compte de ' + user.username" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
             <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span><span aria-hidden="true">⌄</span>
           </button>
           <div v-if="accountMenuOpen" id="account-dropdown" class="account-dropdown">
+            <button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer</button>
             <button :disabled="blocked" @click="closeAccountMenu(); showHistory()">Historique</button>
             <button :disabled="blocked || !!pendingVisit" @click="showStatistics">Statistiques</button>
             <button :disabled="blocked || !!pendingVisit" @click="closeAccountMenu(); signOut()">Se déconnecter</button>
@@ -423,6 +432,8 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
     <div v-if="saveError" class="app-notice" role="alert">{{ saveError }} <template v-if="pendingVisit"><button :disabled="saving" @click="retryVisit">Réessayer l’enregistrement</button><button :disabled="saving" @click="showHistory">Ouvrir l’historique pour reprendre</button><button :disabled="saving" @click="openAuth">Se reconnecter</button></template></div>
     <div v-if="pageVisitError" class="app-notice" role="alert">{{ pageVisitError }} <button :disabled="pageVisitSending" @click="flushPageVisits">Réessayer le comptage</button></div>
     <div v-if="saving" class="app-notice" role="status">Enregistrement / chargement du parcours…</div>
+
+    <GameHub v-if="screen === 'games'" :key="user?.id ?? 'anonymous'" :user="user" @login="openAuth" @back="leaveStatistics" />
 
     <PageStatistics v-if="screen === 'statistics'" :user="user" :has-selection="!!selected" @back="leaveStatistics" @login="openAuth" />
 
@@ -444,7 +455,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
       <p v-if="historyBusy" role="status">Chargement…</p>
     </section>
 
-    <div v-show="screen === 'graph'" class="workspace" :style="{'--reader-height': selected && !readingMode ? readerLayout.height + 'px' : '0px'}" :class="{'home-workspace': home, 'reading-mode':readingMode}">
+    <div v-if="screen === 'graph'" class="workspace" :style="{'--reader-height': selected && !readingMode ? readerLayout.height + 'px' : '0px'}" :class="{'home-workspace': home, 'reading-mode':readingMode}">
       <aside v-if="selected" class="journey" :class="{'is-collapsed':journeyCollapsed}" aria-label="Parcours actuel"><h2><button class="journey-toggle" type="button" :aria-expanded="!journeyCollapsed" aria-controls="desktop-journey" :aria-label="journeyCollapsed ? 'Déplier le parcours' : 'Replier le parcours'" @click="journeyCollapsed = !journeyCollapsed"><span>Parcours</span><span aria-hidden="true">{{ journeyCollapsed ? '›' : '‹' }}</span></button></h2><p v-if="!history.length" class="muted">Votre exploration commence ici.</p>
         <nav class="mobile-journey-bar" aria-label="Parcours actuel">
           <button type="button" class="mobile-parent" :disabled="!parentVisit || blocked || !!pendingVisit" :aria-label="parentVisit ? 'Revenir à ' + parentVisit.title : 'Aucune étape précédente'" @click="backToParent"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg></button>
@@ -476,6 +487,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
             <p v-else-if="recentError" role="alert">{{ recentError }} <button @click="loadRecentJourney">Réessayer</button></p>
           </section>
           <p v-if="historyError" class="home-resume-error" role="alert">{{ historyError }}</p>
+          <div class="home-game-link"><button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer contre la montre →</button></div>
           <section class="starting-points" aria-labelledby="starters-title">
             <h2 id="starters-title">Ou laissez-vous guider</h2>
             <div class="starter-links">

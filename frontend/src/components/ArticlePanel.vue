@@ -86,7 +86,7 @@ function startResize(event) {
   if (!open.value || props.fullscreen) return
   event.preventDefault()
   event.currentTarget.setPointerCapture(event.pointerId)
-  drag = { y:event.clientY, height:height.value, available:panel.value.closest('.workspace').clientHeight }
+  drag = { y:event.clientY, height:height.value, available:panel.value.closest('.workspace, .game-workspace').clientHeight }
 }
 function moveResize(event) { if (drag) resize(drag.height + (drag.y-event.clientY)/drag.available*100) }
 function stopResize() { drag = null }
