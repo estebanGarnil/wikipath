@@ -52,6 +52,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
     - .env
   frontend:
@@ -68,6 +70,40 @@ services:
     - 127.0.0.1:5173:5173
     environment:
       BOILR_API_PROXY_TARGET: http://backend:8000
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  game-timer:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    working_dir: /app
+    command:
+      - python
+      - manage.py
+      - expire_duels
+      - --interval
+      - "1"
+      - --batch-size
+      - "100"
+    volumes:
+      - ./backend:/app
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data: {}
   neo4j_data: {}

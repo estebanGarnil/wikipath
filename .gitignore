@@ -70,3 +70,7 @@ models/bge-reranker-v2-m3/
 /INSTALLATION-ACCUEIL.txt
 /semantic-full-output/
 /input/
+
+/deploy/certs/
+
+/wikipath-*.zip

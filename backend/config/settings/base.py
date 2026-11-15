@@ -16,6 +16,7 @@ ALLOWED_HOSTS = [
 ]
 
 INSTALLED_APPS = [
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -146,4 +147,31 @@ AUTH_PASSWORD_VALIDATORS = [
             "NumericPasswordValidator"
         ),
     },
+]
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            "hosts": [
+                {
+                    "address": os.getenv(
+                        "REDIS_URL",
+                        "redis://redis:6379/0",
+                    ),
+                    "socket_connect_timeout": 5,
+                    "socket_timeout": None,
+                },
+            ],
+        },
+    },
+}
+
+WEBSOCKET_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "DJANGO_WEBSOCKET_ALLOWED_ORIGINS",
+        ",".join(CSRF_TRUSTED_ORIGINS),
+    ).split(",")
+    if origin.strip()
 ]

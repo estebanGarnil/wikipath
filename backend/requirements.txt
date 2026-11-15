@@ -9,3 +9,5 @@ requests>=2.32.3,<3
 nh3>=0.3,<0.4
 beautifulsoup4>=4.12,<5
 numpy>=1.26,<3
+channels[daphne]>=4.3,<5
+channels-redis>=4.2,<5

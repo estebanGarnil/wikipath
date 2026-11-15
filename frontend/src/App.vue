@@ -1,6 +1,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GameHub from './components/GameHub.vue'
+import LegalPage from './components/LegalPage.vue'
+import './legal.css'
+const legalRoutes = {'#/mentions-legales':'mentions','#/conditions-utilisation':'conditions','#/confidentialite':'confidentialite'}
+const legalPage = ref(legalRoutes[location.hash] || null)
+function syncLegalRoute() { legalPage.value = legalRoutes[location.hash] || null; if (!legalPage.value) document.title = 'Wikipath' }
 import PageStatistics from './components/PageStatistics.vue'
 import { pageVisitEvent } from './lib/pageVisits.js'
 import GraphView from './components/GraphView.vue'
@@ -391,16 +396,18 @@ watch([home, () => user.value?.id], loadRecentJourney)
 watch([screen, () => user.value?.id], () => { accountMenuOpen.value = false })
 onMounted(() => {
   loadSession()
+  window.addEventListener('hashchange', syncLegalRoute)
   document.addEventListener('pointerdown', dismissAccountMenu, true)
   document.addEventListener('focusin', dismissAccountMenu)
   document.addEventListener('pointerdown', dismissSearch)
   document.addEventListener('focusin', dismissSearch)
 })
-onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccountMenu, true); document.removeEventListener('focusin', dismissAccountMenu);document.removeEventListener('pointerdown', dismissSearch); document.removeEventListener('focusin', dismissSearch); clearTimeout(timer); searchController?.abort(); graphController?.abort(); ++historyVersion; ++recentVersion})
+onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);document.removeEventListener('pointerdown', dismissAccountMenu, true); document.removeEventListener('focusin', dismissAccountMenu);document.removeEventListener('pointerdown', dismissSearch); document.removeEventListener('focusin', dismissSearch); clearTimeout(timer); searchController?.abort(); graphController?.abort(); ++historyVersion; ++recentVersion})
 </script>
 
 <template>
-  <main class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
+  <LegalPage v-if="legalPage" :page="legalPage" />
+  <main v-else class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
     <header class="topbar" :class="{'search-expanded': searchExpanded}">
       <a class="wordmark" href="/" @click.prevent="goHome">Wikipath</a>
       <div v-if="!home && screen !== 'games'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
@@ -412,7 +419,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
           <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">↗</span></button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
         </div>
       </div>
-      <span v-if="screen === 'games'" class="game-header-label">Contre-la-montre</span>
+      <span v-if="screen === 'games'" class="game-header-label">Jeux</span>
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
         <template v-if="user">
           <button ref="accountToggle" class="account-toggle" :aria-label="'Compte de ' + user.username" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
@@ -487,7 +494,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
             <p v-else-if="recentError" role="alert">{{ recentError }} <button @click="loadRecentJourney">Réessayer</button></p>
           </section>
           <p v-if="historyError" class="home-resume-error" role="alert">{{ historyError }}</p>
-          <div class="home-game-link"><button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer contre la montre →</button></div>
+          <div class="home-game-link"><button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer →</button></div>
           <section class="starting-points" aria-labelledby="starters-title">
             <h2 id="starters-title">Ou laissez-vous guider</h2>
             <div class="starter-links">
@@ -495,6 +502,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
             </div>
           </section>
           <div v-if="home" class="statistics-home-link"><button :disabled="blocked" @click="showStatistics">Voir les pages les plus visitées →</button></div>
+          <footer class="home-legal-links" aria-label="Informations légales"><a href="/#/mentions-legales">Mentions légales</a><a href="/#/conditions-utilisation">Conditions d’utilisation</a><a href="/#/confidentialite">Confidentialité</a></footer>
         </section>
         <div v-if="selected" class="graph-toolbar"><span class="neighbor-counter" role="status">{{ visibleGraph.navigable.size.toLocaleString('fr-FR') }} / {{ pageProgress?.total_neighbors == null ? '…' : pageProgress.total_neighbors.toLocaleString('fr-FR') }} voisins</span><button class="load-neighbors-button" :aria-label="busy ? 'Chargement des voisins' : 'Charger 20 voisins supplémentaires'" :disabled="busy || pageProgress?.has_more === false || pageProgress?.capped" @click="loadNeighbors()"><span class="desktop-control-label">{{ busy ? 'Chargement…' : pageProgress?.capped ? 'Limite de 80 voisins chargés' : pageProgress?.has_more === false ? 'Tous les voisins chargés' : pageProgress ? 'Charger 20 de plus' : 'Charger les voisins' }}</span><span class="mobile-control-label">{{ busy ? '…' : pageProgress?.has_more === false || pageProgress?.capped ? '✓' : '+20' }}</span></button><button class="recenter-button" aria-label="Recentrer sur la page courante" @click="graph?.fit()"><span class="desktop-control-label">Recentrer</span><svg class="mobile-control-label" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button></div>
         <div v-if="graphError" class="graph-error" role="alert">{{ graphError }} <button @click="loadNeighbors()">Réessayer</button></div>
@@ -515,6 +523,7 @@ onBeforeUnmount(() => {document.removeEventListener('pointerdown', dismissAccoun
       <form @submit.prevent="submitAuth"><fieldset :disabled="authBusy"><label for="username">Nom d’utilisateur</label><input id="username" v-model="username" autocomplete="username" maxlength="150" required />
         <label for="password">Mot de passe</label><input id="password" v-model="password" type="password" :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" maxlength="128" required />
         <template v-if="authMode === 'register'"><p class="muted">Au moins 10 caractères, sans mot de passe courant ni uniquement des chiffres.</p><label for="confirmation">Confirmer le mot de passe</label><input id="confirmation" v-model="confirmation" type="password" autocomplete="new-password" maxlength="128" required /></template>
+        <p class="auth-legal-note">Consultez les <a href="/#/conditions-utilisation" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="/#/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a> (nouvel onglet). Votre pseudonyme peut être visible dans les classements et les duels.</p>
         <p v-if="authError" class="auth-error" role="alert">{{ authError }}</p><button class="account-submit" type="submit">{{ authBusy ? 'Veuillez patienter…' : authMode === 'login' ? 'Se connecter' : 'Créer mon compte' }}</button>
         <button class="account-switch" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; authError = ''; password = ''; confirmation = ''">{{ authMode === 'login' ? 'Pas encore de compte ? S’inscrire' : 'Déjà un compte ? Se connecter' }}</button>
       </fieldset></form>

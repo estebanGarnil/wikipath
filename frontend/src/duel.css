@@ -1,0 +1,30 @@
+.games-shell{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.game-modes{display:flex;gap:8px;padding:16px 32px;border-bottom:1px solid #eaecf0;flex-shrink:0}
+.game-modes button{border:0;border-bottom:2px solid transparent;padding:8px 16px}
+.game-modes button[aria-pressed=true]{border-bottom-color:#202122;font-weight:bold}
+.duel-setup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:32px}
+.duel-setup form{display:flex;align-items:flex-start;flex-direction:column;gap:16px;border:1px solid #a2a9b1;padding:24px;min-width:0}
+.duel-setup h2{font:normal 24px Georgia,'Times New Roman',serif;margin:0 0 8px}
+.duel-setup label{font-size:14px}.duel-setup input,.duel-setup select{width:100%;min-width:0;padding:12px;border:1px solid #72777d;background:white;color:#202122;border-radius:0;font:inherit}
+.duel-setup input{text-transform:uppercase;letter-spacing:2px}.duel-setup button{margin-top:8px}
+.duel-connection{font-size:12px;color:#54595d;padding:8px 32px;border-bottom:1px solid #eaecf0;flex-shrink:0}
+.duel-lobby{width:min(720px,100%);padding:32px;margin:auto}.duel-lobby h1{font:normal 28px/1.3 Georgia,'Times New Roman',serif;overflow-wrap:anywhere}.duel-lobby p{line-height:1.6}
+.duel-invite{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:24px 0;border-bottom:1px solid #a2a9b1}.duel-invite>span{font-size:13px;color:#54595d}.duel-invite strong{font:600 24px Arial,sans-serif;letter-spacing:2px;user-select:all}
+.duel-players{padding:0;margin:24px 0;list-style:none}.duel-players li{display:flex;justify-content:space-between;gap:16px;padding:16px 0;overflow-wrap:anywhere;border-bottom:1px solid #eaecf0}.duel-players li>span{color:#54595d;font-size:14px}
+.duel-actions{display:flex;gap:16px;flex-wrap:wrap;margin-top:32px}.duel-countdown{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:32px}.duel-countdown strong{font:normal 72px Georgia,serif}.duel-countdown p{color:#54595d}
+.duel-saving{position:absolute;right:32px;top:16px;background:white;padding:8px;font-size:12px;pointer-events:none}
+@media(max-width:650px){.game-modes{padding:8px;gap:8px}.game-modes button{padding:8px;font-size:13px;flex:1}.duel-setup{grid-template-columns:1fr;gap:16px;margin-top:24px}.duel-setup form{padding:16px}.duel-lobby{padding:16px;margin:0 auto}.duel-lobby h1{font-size:24px}.duel-connection{padding:8px 16px}.duel-invite{gap:8px;padding:16px 0}.duel-invite>span{width:100%}.duel-invite strong{font-size:20px}.duel-actions{gap:8px;margin-top:24px}.duel-saving{right:8px;top:56px}}
+
+.games-menu{flex:1;overflow:auto;width:min(1040px,100%);margin:0 auto;padding:32px}
+.games-menu h1{font:normal 36px/1.2 Georgia,'Times New Roman',serif;margin:32px 0 16px}
+.games-menu>p{color:#54595d;line-height:1.6}
+.games-mode-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:32px}
+.games-mode-cards article{display:flex;flex-direction:column;align-items:flex-start;padding:32px;border:1px solid #a2a9b1;min-width:0}
+.games-mode-meta{font:12px Arial,sans-serif;letter-spacing:1px;color:#54595d}
+.games-mode-cards h2{font:normal 28px Georgia,'Times New Roman',serif;margin:24px 0 8px}
+.games-mode-cards p{line-height:1.6;margin:8px 0 24px}
+.games-mode-cards button{margin-top:auto;min-height:44px}
+.games-mode-cards .games-resume-note{font-size:13px;border-top:1px solid #eaecf0;padding-top:16px;width:100%;overflow-wrap:anywhere}
+.games-mode-bar{display:flex;gap:16px;align-items:center;padding:8px 32px;border-bottom:1px solid #eaecf0;flex-shrink:0}
+.games-mode-bar button{border:0;padding:8px 0;min-height:40px}.games-mode-bar span{font-size:13px;color:#54595d}
+@media(max-width:650px){.games-menu{padding:16px}.games-menu h1{font-size:28px;margin-top:24px}.games-mode-cards{grid-template-columns:1fr;gap:16px;margin-top:24px}.games-mode-cards article{padding:24px}.games-mode-cards h2{font-size:24px;margin-top:16px}.games-mode-bar{padding:4px 16px}.games-mode-bar span{margin-left:auto}}

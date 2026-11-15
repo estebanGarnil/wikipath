@@ -18,6 +18,11 @@ export default defineConfig(() => {
           target,
           changeOrigin: true,
         },
+        '/ws': {
+          target,
+          changeOrigin: true,
+          ws: true,
+        },
       } : undefined,
     },
   }

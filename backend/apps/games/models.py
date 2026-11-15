@@ -164,6 +164,7 @@ class GameParticipant(models.Model):
         WAITING = "waiting", "En attente"
         PLAYING = "playing", "En cours"
         SUCCEEDED = "succeeded", "Cible atteinte"
+        WON_BY_FORFEIT = "won_forfeit", "Victoire par forfait"
         LOST = "lost", "Duel perdu"
         TIMED_OUT = "timed_out", "Temps écoulé"
         ABANDONED = "abandoned", "Abandon"
@@ -217,6 +218,23 @@ class GameParticipant(models.Model):
                     )
                 ),
                 name="game_success_has_result",
+            ),
+            models.UniqueConstraint(
+                fields=["game"],
+                condition=models.Q(
+                    status__in=["succeeded", "won_forfeit"],
+                ),
+                name="game_unique_winner",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(status="won_forfeit")
+                    | (
+                        models.Q(finished_at__isnull=False)
+                        & models.Q(elapsed_ms__isnull=True)
+                    )
+                ),
+                name="game_forfeit_has_no_time",
             ),
         ]
         indexes = [

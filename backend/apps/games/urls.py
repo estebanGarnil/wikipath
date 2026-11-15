@@ -1,7 +1,7 @@
 from django.urls import path
 
 from .views import ChallengeListView, SoloCreateView, SoloDetailView, SoloLeaderboardView, SoloMoveView, SoloAbandonView
-
+from .duel_views import DuelCreateView, DuelDetailView, DuelJoinView, DuelReadyView, DuelStateView, DuelMoveView, DuelAbandonView
 
 app_name = "games"
 
@@ -12,4 +12,11 @@ urlpatterns = [
     path("solo/<uuid:game_id>/moves/",SoloMoveView.as_view(),name="solo-move"),
     path("solo/<uuid:game_id>/abandon/",SoloAbandonView.as_view(),name="solo-abandon"),
     path("challenges/<uuid:challenge_id>/leaderboard/",SoloLeaderboardView.as_view(),name="solo-leaderboard"),
+    path("duels/", DuelCreateView.as_view(), name="duel-create"),
+    path("duels/join/", DuelJoinView.as_view(), name="duel-join"),
+    path("duels/<uuid:game_id>/", DuelDetailView.as_view(), name="duel-detail"),
+    path("duels/<uuid:game_id>/ready/", DuelReadyView.as_view(), name="duel-ready"),
+    path("duels/<uuid:game_id>/state/", DuelStateView.as_view(), name="duel-state"),
+    path("duels/<uuid:game_id>/moves/", DuelMoveView.as_view(), name="duel-moves"),
+    path("duels/<uuid:game_id>/abandon/", DuelAbandonView.as_view(), name="duel-abandon"),
 ]

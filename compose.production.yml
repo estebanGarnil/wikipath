@@ -1,0 +1,244 @@
+name: wikipath-production
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app-env: &app-env
+  DJANGO_SETTINGS_MODULE: config.settings.production
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Variable obligatoire}
+  DJANGO_PUBLIC_HOST: ${DJANGO_PUBLIC_HOST:?Variable obligatoire}
+  DB_NAME: wikipath
+  DB_USER: wikipath
+  DB_PASSWORD: ${DB_PASSWORD:?Variable obligatoire}
+  DB_HOST: db
+  DB_PORT: "5432"
+  NEO4J_URI: bolt://neo4j:7687
+  NEO4J_USER: neo4j
+  NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Variable obligatoire}
+  NEO4J_DATABASE: neo4j
+  REDIS_URL: redis://redis:6379/0
+  REDIS_CACHE_URL: redis://redis-cache:6379/0
+  ASGI_THREADS: "8"
+
+x-app: &app
+  image: wikipath-backend-production:local
+  build:
+    context: ./backend
+    dockerfile: Dockerfile.production
+  environment: *app-env
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:size=128m,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [data, web]
+  logging: *logging
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Variable obligatoire}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  db-init:
+    image: postgres:16
+    restart: "no"
+    mem_limit: 128m
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Variable obligatoire}
+      DB_PASSWORD: ${DB_PASSWORD:?Variable obligatoire}
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        psql -v ON_ERROR_STOP=1 <<'SQL'
+        \getenv app_password DB_PASSWORD
+        SELECT format('CREATE ROLE wikipath LOGIN PASSWORD %L', :'app_password')
+        WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'wikipath')
+        \gexec
+        SELECT 'CREATE DATABASE wikipath OWNER wikipath'
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'wikipath')
+        \gexec
+        \connect wikipath
+        CREATE EXTENSION IF NOT EXISTS pg_trgm;
+        CREATE EXTENSION IF NOT EXISTS unaccent;
+        SQL
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - noeviction
+    networks: [data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging: *logging
+
+  redis-cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    networks: [data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging: *logging
+
+  neo4j:
+    image: neo4j:5.26-community
+    restart: unless-stopped
+    mem_limit: 4g
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Variable obligatoire}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: ${NEO4J_HEAP_MAX:-1G}
+      NEO4J_server_memory_pagecache_size: ${NEO4J_PAGECACHE:-1G}
+      NEO4J_dbms_usage__report_enabled: "false"
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    networks: [data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'cypher-shell -a bolt://localhost:7687 -u neo4j -p "$${NEO4J_AUTH#*/}" -d neo4j "RETURN 1;" >/dev/null 2>&1'
+      interval: 30s
+      timeout: 20s
+      retries: 20
+      start_period: 90s
+    logging: *logging
+
+  release:
+    <<: *app
+    restart: "no"
+    mem_limit: 512m
+    command:
+      - /bin/sh
+      - -ec
+      - python manage.py migrate --noinput && python manage.py collectstatic --noinput
+    volumes:
+      - staticfiles:/app/staticfiles
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  backend:
+    <<: *app
+    restart: unless-stopped
+    mem_limit: 1g
+    depends_on:
+      release:
+        condition: service_completed_successfully
+      neo4j:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request;
+          r=urllib.request.Request('http://127.0.0.1:8000/api/health/',
+          headers={'Host':os.environ['DJANGO_PUBLIC_HOST'],'X-Forwarded-Proto':'https'});
+          urllib.request.urlopen(r,timeout=5).close()
+      interval: 15s
+      timeout: 6s
+      retries: 10
+      start_period: 20s
+
+  game-timer:
+    <<: *app
+    restart: unless-stopped
+    mem_limit: 256m
+    command: [python, manage.py, expire_duels, --interval, "1", --batch-size, "100"]
+    depends_on:
+      release:
+        condition: service_completed_successfully
+
+  nginx:
+    image: wikipath-frontend-production:local
+    mem_limit: 256m
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    restart: unless-stopped
+    environment:
+      DJANGO_PUBLIC_HOST: ${DJANGO_PUBLIC_HOST:?Variable obligatoire}
+      NGINX_ENVSUBST_FILTER: ^DJANGO_PUBLIC_HOST$
+    volumes:
+      - staticfiles:/srv/static:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      web: {}
+      edge:
+        aliases:
+          - wikipath-web
+    logging: *logging
+
+networks:
+  data:
+    internal: true
+  web: {}
+  edge:
+    external: true
+    name: wikipath-edge
+
+volumes:
+  postgres_data: {}
+  neo4j_data: {}
+  neo4j_logs: {}
+  staticfiles: {}
