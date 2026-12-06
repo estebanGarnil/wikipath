@@ -423,7 +423,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
         <template v-if="user">
           <button ref="accountToggle" class="account-toggle" :aria-label="'Compte de ' + user.username" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
-            <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span><span aria-hidden="true">⌄</span>
+            <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span><span v-if="!home" aria-hidden="true">⌄</span>
           </button>
           <div v-if="accountMenuOpen" id="account-dropdown" class="account-dropdown">
             <button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer</button>
@@ -481,7 +481,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             <div class="search-field"><svg class="home-search-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg><input id="home-search" @click="openSearch('home')" v-model="query" type="search" autocomplete="off" placeholder="Rechercher un article Wikipédia…" /></div>
             <div v-if="activeSearch === 'home' && query.trim().length >= 3" class="suggestions">
               <p v-if="searching" role="status">Recherche…</p><p v-else-if="searchError" role="alert">{{ searchError }}</p>
-              <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">→</span></button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
+              <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }}</button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
             </div>
           </div>
           <section v-if="user && (recentBusy || recentJourney || recentError)" class="home-resume" aria-labelledby="resume-title">
@@ -489,19 +489,19 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             <p v-if="recentBusy" class="muted" role="status">Chargement du dernier parcours…</p>
             <button v-else-if="recentJourney" class="home-resume-card" :disabled="blocked" @click="resume(recentJourney)">
               <span class="home-resume-text"><strong>{{ recentJourney.last_visit.page_title }}</strong><span>Depuis {{ recentJourney.start_page_title }}</span><time :datetime="recentJourney.updated_at">{{ date(recentJourney.updated_at) }}</time></span>
-              <span class="home-resume-action">Reprendre <span aria-hidden="true">→</span></span>
+              <span class="home-resume-action">Reprendre</span>
             </button>
             <p v-else-if="recentError" role="alert">{{ recentError }} <button @click="loadRecentJourney">Réessayer</button></p>
           </section>
           <p v-if="historyError" class="home-resume-error" role="alert">{{ historyError }}</p>
-          <div class="home-game-link"><button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer →</button></div>
+          <div class="home-game-link"><button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer</button></div>
           <section class="starting-points" aria-labelledby="starters-title">
             <h2 id="starters-title">Ou laissez-vous guider</h2>
             <div class="starter-links">
-              <button v-for="item in starters" :key="item.title" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">↗</span></button>
+              <button v-for="item in starters" :key="item.title" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }}</button>
             </div>
           </section>
-          <div v-if="home" class="statistics-home-link"><button :disabled="blocked" @click="showStatistics">Voir les pages les plus visitées →</button></div>
+          <div v-if="home" class="statistics-home-link"><button :disabled="blocked" @click="showStatistics">Voir les pages les plus visitées</button></div>
           <footer class="home-legal-links" aria-label="Informations légales"><a href="/#/mentions-legales">Mentions légales</a><a href="/#/conditions-utilisation">Conditions d’utilisation</a><a href="/#/confidentialite">Confidentialité</a></footer>
         </section>
         <div v-if="selected" class="graph-toolbar"><span class="neighbor-counter" role="status">{{ visibleGraph.navigable.size.toLocaleString('fr-FR') }} / {{ pageProgress?.total_neighbors == null ? '…' : pageProgress.total_neighbors.toLocaleString('fr-FR') }} voisins</span><button class="load-neighbors-button" :aria-label="busy ? 'Chargement des voisins' : 'Charger 20 voisins supplémentaires'" :disabled="busy || pageProgress?.has_more === false || pageProgress?.capped" @click="loadNeighbors()"><span class="desktop-control-label">{{ busy ? 'Chargement…' : pageProgress?.capped ? 'Limite de 80 voisins chargés' : pageProgress?.has_more === false ? 'Tous les voisins chargés' : pageProgress ? 'Charger 20 de plus' : 'Charger les voisins' }}</span><span class="mobile-control-label">{{ busy ? '…' : pageProgress?.has_more === false || pageProgress?.capped ? '✓' : '+20' }}</span></button><button class="recenter-button" aria-label="Recentrer sur la page courante" @click="graph?.fit()"><span class="desktop-control-label">Recentrer</span><svg class="mobile-control-label" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button></div>
