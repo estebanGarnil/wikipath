@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { api } from '../lib/api.js'
 import HomePopularArticles from './HomePopularArticles.vue'
+import HomeDailyArticle from './HomeDailyArticle.vue'
 
 const props = defineProps({
   query: { type: String, required: true },
@@ -108,6 +109,10 @@ onBeforeUnmount(() => randomController?.abort())
       <p v-else-if="recentError" role="alert">{{ recentError }} <button @click="emit('retry-recent')">Réessayer</button></p>
     </section>
     <p v-if="historyError" class="home-resume-error" role="alert">{{ historyError }}</p>
+    <HomeDailyArticle
+      :disabled="blocked || pendingVisit"
+      @start="emit('start', $event)"
+    />
     <div class="home-discovery">
       <section class="starting-points" aria-labelledby="starters-title">
         <h2 id="starters-title">Explorer par domaine</h2>

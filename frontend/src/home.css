@@ -464,3 +464,52 @@
     overflow-wrap: anywhere;
     min-width: 0;
 }
+
+
+/* Daily featured article */
+.app-shell.is-home .home-daily {
+    margin-top: 32px;
+}
+
+.app-shell.is-home .home-daily-date {
+    margin: 0 0 8px;
+    color: var(--home-muted-color);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.app-shell.is-home .home-daily p.home-daily-summary {
+    margin: 8px 0 0;
+    font-size: 15px;
+    line-height: 1.65;
+    max-width: 80ch;
+}
+
+.app-shell.is-home .home-daily button {
+    display: inline-block;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--home-link-color);
+    font-family: var(--home-heading-font);
+    font-size: 21px;
+    line-height: 1.35;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.app-shell.is-home .home-daily button:hover:not(:disabled) {
+    background: transparent;
+    text-decoration: underline;
+}
+
+@media (max-width: 650px) {
+    .app-shell.is-home .home-daily {
+        margin-top: 24px;
+    }
+
+    .app-shell.is-home .home-daily button {
+        min-height: 44px;
+        font-size: 19px;
+    }
+}
