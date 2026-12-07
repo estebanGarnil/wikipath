@@ -475,7 +475,8 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <section v-if="!readingMode" class="explorer" aria-label="Exploration du graphe"><div class="graph-area">
         <GraphView v-if="screen === 'graph' && selected" ref="graph" :layout-key="journeyCollapsed" :nodes="visibleGraph.nodes" :edges="visibleGraph.edges" :selected="selected?.page_id" @select="navigateGraph" />
         <section v-if="!selected" class="home-content" aria-labelledby="home-title">
-          <h1 id="home-title">Explorez Wikipédia, de lien en lien.</h1>
+          <h1 id="home-title">Bienvenue sur Wikipath</h1>
+          <p class="home-intro">Explorez les articles de Wikipédia en suivant les liens qui les relient.</p>
           <div ref="homeSearch" class="search home-search" @focusin="openSearch('home')" @keydown.esc.prevent="closeSearch">
             <label class="sr-only" for="home-search">Rechercher un article Wikipédia</label>
             <div class="search-field"><svg class="home-search-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg><input id="home-search" @click="openSearch('home')" v-model="query" type="search" autocomplete="off" placeholder="Rechercher un article Wikipédia…" /></div>
@@ -484,6 +485,10 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
               <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }}</button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
             </div>
           </div>
+          <nav class="home-navigation" aria-label="Navigation principale">
+            <button type="button" :disabled="blocked || !!pendingVisit" @click="showGames">Jouer</button>
+            <button type="button" :disabled="blocked || !!pendingVisit" @click="showStatistics">Articles les plus visités</button>
+          </nav>
           <section v-if="user && (recentBusy || recentJourney || recentError)" class="home-resume" aria-labelledby="resume-title">
             <h2 id="resume-title">Reprendre votre exploration</h2>
             <p v-if="recentBusy" class="muted" role="status">Chargement du dernier parcours…</p>
@@ -494,14 +499,18 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             <p v-else-if="recentError" role="alert">{{ recentError }} <button @click="loadRecentJourney">Réessayer</button></p>
           </section>
           <p v-if="historyError" class="home-resume-error" role="alert">{{ historyError }}</p>
-          <div class="home-game-link"><button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer</button></div>
           <section class="starting-points" aria-labelledby="starters-title">
-            <h2 id="starters-title">Ou laissez-vous guider</h2>
+            <h2 id="starters-title">Explorer Wikipédia</h2>
+            <p class="home-section-description">Quelques articles pour commencer une exploration.</p>
             <div class="starter-links">
               <button v-for="item in starters" :key="item.title" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }}</button>
             </div>
           </section>
-          <div v-if="home" class="statistics-home-link"><button :disabled="blocked" @click="showStatistics">Voir les pages les plus visitées</button></div>
+          <section class="home-about" aria-labelledby="about-title">
+            <h2 id="about-title">À propos de Wikipath</h2>
+            <p>Wikipath est un projet indépendant qui permet de parcourir Wikipédia à travers un graphe interactif. Vous pouvez lire les articles, visualiser leurs connexions et suivre vos propres parcours.</p>
+            <a href="https://github.com/estebanGarnil/wikipath">Code source</a>
+          </section>
           <footer class="home-legal-links" aria-label="Informations légales"><a href="/#/mentions-legales">Mentions légales</a><a href="/#/conditions-utilisation">Conditions d’utilisation</a><a href="/#/confidentialite">Confidentialité</a></footer>
         </section>
         <div v-if="selected" class="graph-toolbar"><span class="neighbor-counter" role="status">{{ visibleGraph.navigable.size.toLocaleString('fr-FR') }} / {{ pageProgress?.total_neighbors == null ? '…' : pageProgress.total_neighbors.toLocaleString('fr-FR') }} voisins</span><button class="load-neighbors-button" :aria-label="busy ? 'Chargement des voisins' : 'Charger 20 voisins supplémentaires'" :disabled="busy || pageProgress?.has_more === false || pageProgress?.capped" @click="loadNeighbors()"><span class="desktop-control-label">{{ busy ? 'Chargement…' : pageProgress?.capped ? 'Limite de 80 voisins chargés' : pageProgress?.has_more === false ? 'Tous les voisins chargés' : pageProgress ? 'Charger 20 de plus' : 'Charger les voisins' }}</span><span class="mobile-control-label">{{ busy ? '…' : pageProgress?.has_more === false || pageProgress?.capped ? '✓' : '+20' }}</span></button><button class="recenter-button" aria-label="Recentrer sur la page courante" @click="graph?.fit()"><span class="desktop-control-label">Recentrer</span><svg class="mobile-control-label" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button></div>
@@ -580,6 +589,3 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 
 <style src="./mobile.css"></style>
 
-<style scoped>
-.statistics-home-link{margin-top:24px;text-align:left}.statistics-home-link button{border:0;text-decoration:underline;font-size:13px;color:#54595d}@media(max-width:650px){.statistics-home-link{margin-top:16px}.statistics-home-link button{min-height:44px}}
-</style>

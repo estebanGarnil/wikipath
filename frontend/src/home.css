@@ -1,6 +1,4 @@
-
 /* Homepage design tokens */
-
 .app-shell.is-home {
     --home-link-color: #0645ad;
     --home-text-color: #202122;
@@ -10,13 +8,20 @@
     --home-body-font: var(--wiki-font-body, Arial, Helvetica, sans-serif);
 }
 
-
 /* Main layout */
+.app-shell.is-home .home-workspace > .explorer {
+    min-height: 0;
+}
+
+.app-shell.is-home .home-workspace > .explorer > .graph-area {
+    min-height: 0;
+    overflow-y: auto;
+}
 
 .app-shell.is-home .home-content {
     max-width: 1024px;
     margin: 0 auto;
-    padding: 48px 32px 48px;
+    padding: 48px 32px;
 }
 
 .app-shell.is-home .home-content h1 {
@@ -26,7 +31,7 @@
     line-height: 1.25;
     letter-spacing: 0;
     color: var(--home-text-color);
-    margin: 0 0 24px;
+    margin: 0 0 12px;
 }
 
 .app-shell.is-home .home-content h2 {
@@ -41,9 +46,14 @@
     border-bottom: 1px solid var(--home-border-color);
 }
 
+.app-shell.is-home .home-intro {
+    margin: 0 0 24px;
+    color: var(--home-muted-color);
+    font-size: 15px;
+    line-height: 1.6;
+}
 
 /* Header */
-
 .app-shell.is-home .account-actions > button {
     color: var(--home-link-color);
     background: transparent;
@@ -57,9 +67,7 @@
     text-decoration: underline;
 }
 
-
 /* Search */
-
 .app-shell.is-home .home-search {
     margin: 0;
     max-width: none;
@@ -107,9 +115,6 @@
     box-shadow: inset 0 0 0 1px var(--home-link-color);
 }
 
-
-/* Search suggestions */
-
 .app-shell.is-home .home-search .suggestions {
     top: calc(100% + 4px);
     max-height: min(48dvh, 384px);
@@ -128,11 +133,8 @@
     text-decoration: underline;
 }
 
-
 /* Text navigation */
-
-.app-shell.is-home .home-game-link button,
-.app-shell.is-home .statistics-home-link button,
+.app-shell.is-home .home-navigation button,
 .app-shell.is-home .starter-links button {
     display: inline-flex;
     align-items: center;
@@ -154,32 +156,13 @@
     text-align: left;
 }
 
-.app-shell.is-home .home-game-link button:hover:not(:disabled),
-.app-shell.is-home .statistics-home-link button:hover:not(:disabled),
+.app-shell.is-home .home-navigation button:hover:not(:disabled),
 .app-shell.is-home .starter-links button:hover:not(:disabled) {
     background: transparent;
     text-decoration: underline;
 }
 
-
-/* Games */
-
-.app-shell.is-home .home-game-link {
-    margin: 12px 0 0;
-}
-
-
-/* Suggested articles */
-
-.app-shell.is-home .starting-points {
-    margin: 32px 0 0;
-}
-
-.app-shell.is-home .starting-points h2 {
-    color: var(--home-text-color);
-    font-weight: 400;
-}
-
+.app-shell.is-home .home-navigation,
 .app-shell.is-home .starter-links {
     display: flex;
     flex-wrap: wrap;
@@ -188,9 +171,36 @@
     row-gap: 4px;
 }
 
+.app-shell.is-home .home-navigation {
+    margin: 12px 0 0;
+}
+
+/* Suggested articles and project information */
+.app-shell.is-home .starting-points,
+.app-shell.is-home .home-about {
+    margin: 32px 0 0;
+}
+
+.app-shell.is-home .home-section-description,
+.app-shell.is-home .home-about p {
+    margin: 0 0 8px;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--home-text-color);
+}
+
+.app-shell.is-home .home-about a {
+    color: var(--home-link-color);
+    font-size: 14px;
+    line-height: 24px;
+    text-decoration: none;
+}
+
+.app-shell.is-home .home-about a:hover {
+    text-decoration: underline;
+}
 
 /* Exploration history */
-
 .app-shell.is-home .home-resume {
     display: block;
     border: 0;
@@ -251,10 +261,8 @@
     color: var(--home-link-color);
 }
 
-.app-shell.is-home .home-resume-card:hover:not(:disabled)
-.home-resume-text strong,
-.app-shell.is-home .home-resume-card:hover:not(:disabled)
-.home-resume-action {
+.app-shell.is-home .home-resume-card:hover:not(:disabled) .home-resume-text strong,
+.app-shell.is-home .home-resume-card:hover:not(:disabled) .home-resume-action {
     text-decoration: underline;
 }
 
@@ -263,17 +271,7 @@
     font-size: 14px;
 }
 
-
-/* Statistics */
-
-.app-shell.is-home .statistics-home-link {
-    margin-top: 16px;
-    text-align: left;
-}
-
-
 /* Legal footer */
-
 .app-shell.is-home .home-legal-links {
     display: flex;
     flex-wrap: wrap;
@@ -295,9 +293,7 @@
     text-decoration: underline;
 }
 
-
 /* Keyboard navigation */
-
 .app-shell.is-home .home-content button:focus-visible,
 .app-shell.is-home .home-content a:focus-visible,
 .app-shell.is-home .account-actions > button:focus-visible {
@@ -305,9 +301,7 @@
     outline-offset: 3px;
 }
 
-
 /* Mobile */
-
 @media (max-width: 650px) {
     .app-shell.is-home .home-content {
         padding: 24px 16px 32px;
@@ -316,6 +310,10 @@
     .app-shell.is-home .home-content h1 {
         font-size: 28px;
         line-height: 36px;
+        margin-bottom: 12px;
+    }
+
+    .app-shell.is-home .home-intro {
         margin-bottom: 20px;
     }
 
@@ -335,17 +333,18 @@
     }
 
     .app-shell.is-home .home-resume,
-    .app-shell.is-home .starting-points {
+    .app-shell.is-home .starting-points,
+    .app-shell.is-home .home-about {
         margin-top: 24px;
     }
 
+    .app-shell.is-home .home-navigation,
     .app-shell.is-home .starter-links {
         column-gap: 20px;
         row-gap: 0;
     }
 
-    .app-shell.is-home .home-game-link button,
-    .app-shell.is-home .statistics-home-link button,
+    .app-shell.is-home .home-navigation button,
     .app-shell.is-home .starter-links button {
         min-height: 44px;
         font-size: 14px;
@@ -363,6 +362,12 @@
 
     .app-shell.is-home .home-resume-action {
         margin-left: 0;
+    }
+
+    .app-shell.is-home .home-about a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
     }
 
     .app-shell.is-home .home-legal-links {
