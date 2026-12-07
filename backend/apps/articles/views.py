@@ -1,3 +1,5 @@
+from random import randint
+
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -112,3 +114,29 @@ class ArticleViewSet(ReadOnlyModelViewSet):
         return Response({
             "results": serializer.data,
         })
+
+    @action(detail=False, methods=["get"], pagination_class=None)
+    def random(self, request):
+        queryset = Article.objects.only("page_id", "title")
+        bounds = queryset.order_by("page_id")
+        minimum = bounds.values_list("page_id", flat=True).first()
+        maximum = bounds.values_list("page_id", flat=True).last()
+
+        if minimum is None or maximum is None:
+            return Response({"detail": "Aucun article disponible."}, status=404)
+
+        # Sample primary keys uniformly, rejecting missing IDs in batches.
+        # Avoid ORDER BY RANDOM() across the entire article table.
+        for _ in range(8):
+            candidates = [randint(minimum, maximum) for _ in range(64)]
+            matches = queryset.in_bulk(candidates)
+            for page_id in candidates:
+                if page_id in matches:
+                    response = Response(ArticleListSerializer(matches[page_id]).data)
+                    response["Cache-Control"] = "no-store"
+                    return response
+
+        return Response(
+            {"detail": "Impossible de sélectionner un article. Réessayez."},
+            status=503,
+        )
