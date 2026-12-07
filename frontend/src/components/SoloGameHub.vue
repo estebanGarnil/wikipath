@@ -2,19 +2,20 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GraphView from './GraphView.vue'
 import GameHUD from './games/GameHUD.vue'
+import GameResult from './games/GameResult.vue'
 import ArticlePanel from './ArticlePanel.vue'
 import { api } from '../lib/api.js'
 import { eventId } from '../lib/pageVisits.js'
 import { branchGraph } from '../lib/branchGraph.js'
-import { durationLabel, moveBody, gamePaginationPath } from '../lib/gameState.js'
+import { moveBody } from '../lib/gameState.js'
 
+const reviewing = ref(false)
 const props = defineProps({ user: Object })
 const emit = defineEmits(['login', 'back', 'busy', 'working'])
 const state = ref(null), operationBusy = ref(false), error = ref('')
 const pending = ref(null), remembered = ref(null), storageError = ref('')
 const cache = shallowRef({}), graphBusy = ref(false), graphError = ref(''), graph = ref(null)
 const fullscreen = ref(false), layout = ref({ height: 0 }), collapsed = ref(false)
-const board = ref(null), boardChallenge = ref(null), boardBusy = ref(false), boardError = ref('')
 const abandonDialog = ref(null)
 const clock = ref(0)
 const countdown = ref(0)
@@ -29,7 +30,7 @@ const preparing = computed(
             !active.value
         )
 )
-let anchor = 0, baseline = 0, ticker, stopped = false, graphController, graphVersion = 0, boardVersion = 0
+let anchor = 0, baseline = 0, ticker, stopped = false, graphController, graphVersion = 0
 let expiryChecked = false, nextBoundarySync = 0
 const storageKey = computed(() => props.user ? `wikipath-solo-v1:${props.user.id}` : null)
 const page = computed(() => state.value ? { page_id: state.value.participant.current_page_id, title: state.value.participant.current_page_title } : null)
@@ -178,6 +179,7 @@ async function abandon() {
 function catalogue() {
   if (running.value || pending.value || operationBusy.value) return
   graphController?.abort(); ++graphVersion
+  reviewing.value = false
   state.value = null; cache.value = {}; fullscreen.value = false; layout.value = {height:0}
   collapsed.value = false; graphBusy.value = false; graphError.value = ''
   baseline = 0; countdownBaseline = 0; clock.value = 0; countdown.value = 0
@@ -204,18 +206,6 @@ async function loadNeighbors(more = false) {
     cache.value = next
   } catch (err) { if (version === graphVersion && err.name !== 'AbortError') graphError.value = err.message }
   finally { if (version === graphVersion) graphBusy.value = false }
-}
-async function showBoard(challenge, url = null) {
-  boardChallenge.value = challenge; boardBusy.value = true; boardError.value = ''; board.value = null
-  const version = ++boardVersion
-  try {
-    const data = await api(url || `/api/games/challenges/${challenge.id}/leaderboard/`)
-    if (version === boardVersion) board.value = data
-  } catch (err) { if (version === boardVersion) boardError.value = err.message }
-  finally { if (version === boardVersion) boardBusy.value = false }
-}
-function resultBoard() {
-  showBoard({id:state.value.game.challenge_id, ...state.value.game.rules_snapshot})
 }
 function visibility() {
   if (document.visibilityState === 'visible' && running.value && !operationBusy.value && !pending.value) resume()
@@ -274,13 +264,13 @@ onMounted(async () => {
   }
 })
 onBeforeUnmount(() => {
-  stopped = true; ++graphVersion; ++boardVersion; graphController?.abort(); clearInterval(ticker)
+  stopped = true; ++graphVersion; graphController?.abort(); clearInterval(ticker)
   document.removeEventListener('visibilitychange', visibility); window.removeEventListener('beforeunload', unload)
 })
 </script>
 
 <template>
-  <section class="game-hub" :class="{'game-playing':!!state}">
+  <section class="game-hub" :class="{'game-playing':!!state && (running || reviewing)}">
     <div v-if="error" class="game-notice" role="alert">{{ error }} <button v-if="pending" :disabled="operationBusy" @click="retry">Réessayer la même action</button><button v-else-if="remembered" :disabled="operationBusy" @click="resume">Synchroniser</button><button v-if="!user" @click="emit('login')">Se connecter</button></div>
     <p v-if="storageError" class="game-notice" role="status">{{ storageError }}</p>
     <template v-if="!state">
@@ -388,7 +378,9 @@ onBeforeUnmount(() => {
             </section>
         </main>
     </template>
+    <GameResult v-else-if="!running && !reviewing" :state="state" mode="solo" :user="user" :busy="operationBusy || !!pending" @restart="catalogue" @review="reviewing = true" />
     <template v-else>
+      <div v-if="reviewing" class="wiki-result-review-bar"><button class="wiki-link" @click="reviewing = false">Retour aux résultats</button></div>
       <GameHUD
         :start-title="state.game.rules_snapshot.start_page_title"
         :target-title="state.game.rules_snapshot.target_page_title"
@@ -401,7 +393,6 @@ onBeforeUnmount(() => {
         @abandon="abandonDialog.showModal()"
         @restart="catalogue"
       />
-      <div v-if="!running" class="game-result" role="status"><strong>{{ outcome }}</strong><span v-if="state.participant.status === 'succeeded'">{{ durationLabel(state.participant.elapsed_ms) }} · {{ state.participant.move_count }} liens suivis</span><button @click="resultBoard">Voir le classement</button></div>
       <p v-if="operationBusy" class="game-saving" role="status">Synchronisation de la partie…</p>
       <div
           v-if="preparing"
@@ -431,12 +422,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
     <dialog ref="abandonDialog" class="game-dialog"><h2>Abandonner cette partie ?</h2><p>Cette tentative sera terminée sans résultat au classement.</p><div><button @click="abandonDialog.close()">Continuer à jouer</button><button @click="abandon">Abandonner</button></div></dialog>
-    <div v-if="boardChallenge" class="game-board-overlay" @keydown.esc="boardChallenge=null">
-      <section class="game-board" aria-labelledby="game-board-title"><header><h2 id="game-board-title">{{ boardChallenge.start_page_title }} → {{ boardChallenge.target_page_title }}</h2><button autofocus @click="boardChallenge=null; ++boardVersion">Fermer</button></header>
-        <p>Meilleur temps par joueur · contre-la-montre</p><p v-if="boardBusy" role="status">Chargement…</p><p v-if="boardError" role="alert">{{ boardError }} <button @click="showBoard(boardChallenge)">Réessayer</button></p>
-        <template v-if="board"><p v-if="!board.count">Aucun résultat pour le moment.</p><div class="game-table-scroll"><table v-if="board.results.length"><thead><tr><th>Rang</th><th>Joueur</th><th>Temps</th><th>Liens</th></tr></thead><tbody><tr v-for="row in board.results" :key="row.rank" :class="{'game-podium':row.rank<=3}"><td>{{ row.rank }}</td><td>{{ row.username }}</td><td>{{ durationLabel(row.elapsed_ms) }}</td><td>{{ row.move_count }}</td></tr></tbody></table></div><nav><button v-if="board.previous" @click="showBoard(boardChallenge,gamePaginationPath(board.previous))">Précédents</button><button v-if="board.next" @click="showBoard(boardChallenge,gamePaginationPath(board.next))">Suivants</button></nav></template>
-      </section>
-    </div>
+
   </section>
 </template>
 <style src="../games.css"></style>
