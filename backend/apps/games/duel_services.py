@@ -11,21 +11,23 @@ from .services import GameConflict
 from .duel_events import notify_room_after_commit
 
 
+def route_revealed(game):
+    return game.started_at is not None and game.status != Game.Status.WAITING
+
+
 def room_payload(game):
     """À appeler pendant que la ligne Game est verrouillée."""
-    participants = game.participants.select_related("user").order_by(
-        "joined_at", "pk",
-    )
-
+    participants = game.participants.select_related("user").order_by("joined_at", "pk")
+    revealed = route_revealed(game)
     return {
         "game": {
             "id": str(game.pk),
-            "challenge_id": str(game.challenge_id),
+            "challenge_id": str(game.challenge_id) if revealed else None,
             "host_user_id": game.created_by_id,
             "mode": game.mode,
             "status": game.status,
             "invite_code": game.invite_code,
-            "rules_snapshot": game.rules_snapshot,
+            "rules_snapshot": game.rules_snapshot if revealed else {},
             "started_at": game.started_at,
             "deadline_at": game.deadline_at,
         },
@@ -44,31 +46,27 @@ def room_payload(game):
 
 
 @transaction.atomic
-def create_duel(*, user, challenge_id, game_id):
-    # Empêche deux réessais du même utilisateur de créer deux salons.
+def create_duel(*, user, game_id, challenge_id=None):
+    # L'ancien challenge_id est volontairement ignoré, y compris au réessai.
     get_user_model().objects.select_for_update().get(pk=user.pk)
-
     existing = Game.objects.select_for_update().filter(pk=game_id).first()
-
     if existing is not None:
         if (
             existing.mode != Game.Mode.DUEL
             or existing.created_by_id != user.pk
-            or existing.challenge_id != challenge_id
             or not existing.participants.filter(user=user).exists()
         ):
             raise GameConflict()
-
         return room_payload(existing), False
 
-    challenge = (
-        Challenge.objects.select_for_update()
-        .filter(pk=challenge_id, is_active=True)
-        .first()
-    )
-
+    # Catalogue validé uniquement. Aucun tirage à partir de pages arbitraires.
+    candidates = Challenge.objects.filter(is_active=True, time_limit_seconds=300)
+    ids = list(candidates.values_list("pk", flat=True))
+    if not ids:
+        raise NotFound("Aucun parcours validé n'est disponible.")
+    challenge = candidates.select_for_update().filter(pk=secrets.choice(ids)).first()
     if challenge is None:
-        raise NotFound("Défi absent ou indisponible.")
+        raise NotFound("Défi absent ou indisponible. Réessayez.")
 
     rules = {
         "schema": 1,
@@ -85,10 +83,7 @@ def create_duel(*, user, challenge_id, game_id):
         "navigation": "outgoing_links",
         "allow_backtracking": True,
     }
-
     game = None
-
-    # Le code est aléatoire ; la contrainte unique protège des collisions.
     for _ in range(5):
         try:
             with transaction.atomic():
@@ -105,10 +100,8 @@ def create_duel(*, user, challenge_id, game_id):
         except IntegrityError:
             if Game.objects.filter(pk=game_id).exists():
                 raise GameConflict("Cet identifiant de partie est déjà utilisé.")
-
     if game is None:
         raise GameConflict("Impossible de générer un code. Réessayez.")
-
     GameParticipant.objects.create(
         game=game,
         user=user,
@@ -116,7 +109,6 @@ def create_duel(*, user, challenge_id, game_id):
         current_page_id=challenge.start_page_id,
         current_page_title=challenge.start_page_title,
     )
-
     return room_payload(game), True
 
 
@@ -124,28 +116,18 @@ def create_duel(*, user, challenge_id, game_id):
 def join_duel(*, user, invite_code):
     game = (
         Game.objects.select_for_update()
-        .filter(
-            mode=Game.Mode.DUEL,
-            invite_code=invite_code,
-        )
+        .filter(mode=Game.Mode.DUEL, invite_code=invite_code)
         .first()
     )
-
     if game is None:
         raise NotFound("Salon introuvable.")
-
-    # Un joueur déjà inscrit peut réessayer sans créer de doublon.
     if game.participants.filter(user=user).exists():
         return room_payload(game), False
-
     if game.status != Game.Status.WAITING:
         raise GameConflict("Ce salon n'accepte plus de joueurs.")
-
     if game.participants.count() >= 2:
         raise GameConflict("Ce salon est complet.")
-
     rules = game.rules_snapshot
-
     GameParticipant.objects.create(
         game=game,
         user=user,
@@ -153,89 +135,50 @@ def join_duel(*, user, invite_code):
         current_page_id=rules["start_page_id"],
         current_page_title=rules["start_page_title"],
     )
-
     notify_room_after_commit(game.pk)
     return room_payload(game), True
 
 
 @transaction.atomic
 def get_duel_room(*, user, game_id):
-    game = (
-        Game.objects.select_for_update()
-        .filter(pk=game_id, mode=Game.Mode.DUEL)
-        .first()
-    )
-
+    game = Game.objects.select_for_update().filter(pk=game_id, mode=Game.Mode.DUEL).first()
     if game is None or not game.participants.filter(user=user).exists():
         raise NotFound("Salon introuvable.")
-
     return room_payload(game)
+
 
 @transaction.atomic
 def set_duel_ready(*, user, game_id, is_ready):
-    game = (
-        Game.objects.select_for_update()
-        .filter(pk=game_id, mode=Game.Mode.DUEL)
-        .first()
-    )
-
+    game = Game.objects.select_for_update().filter(pk=game_id, mode=Game.Mode.DUEL).first()
     if game is None:
         raise NotFound("Salon introuvable.")
-
     participants = list(
-        GameParticipant.objects.select_for_update()
-        .filter(game=game)
-        .order_by("pk")
+        GameParticipant.objects.select_for_update().filter(game=game).order_by("pk")
     )
-
-    participant = next(
-        (item for item in participants if item.user_id == user.pk),
-        None,
-    )
-
+    participant = next((item for item in participants if item.user_id == user.pk), None)
     if participant is None:
         raise NotFound("Salon introuvable.")
-
-    # Un réessai après le lancement ne change jamais les dates.
     if game.status == Game.Status.RUNNING:
         if is_ready and participant.is_ready:
             return room_payload(game)
-
         raise GameConflict(
             "Le départ est déjà programmé. "
             "Il n'est plus possible de modifier votre préparation."
         )
-
     if game.status != Game.Status.WAITING:
         raise GameConflict("Ce salon n'est plus en attente.")
-
     changed = participant.is_ready != is_ready
-
     if changed:
         participant.is_ready = is_ready
         participant.save(update_fields=["is_ready"])
-
-    # Le premier joueur peut se préparer avant l'arrivée du second.
-    # Le lancement exige exactement deux participants prêts.
-    if len(participants) == 2 and all(
-        item.is_ready for item in participants
-    ):
+    if len(participants) == 2 and all(item.is_ready for item in participants):
         now = timezone.now()
         game.started_at = now + timedelta(seconds=3)
-        game.deadline_at = game.started_at + timedelta(
-            seconds=game.rules_snapshot["time_limit_seconds"],
-        )
+        game.deadline_at = game.started_at + timedelta(seconds=game.rules_snapshot["time_limit_seconds"])
         game.status = Game.Status.RUNNING
-        game.save(
-            update_fields=["status", "started_at", "deadline_at"],
-        )
-
-        GameParticipant.objects.filter(game=game).update(
-            status=GameParticipant.Status.PLAYING,
-        )
+        game.save(update_fields=["status", "started_at", "deadline_at"])
+        GameParticipant.objects.filter(game=game).update(status=GameParticipant.Status.PLAYING)
         changed = True
-
     if changed:
         notify_room_after_commit(game.pk)
-
     return room_payload(game)
