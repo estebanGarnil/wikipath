@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import HomePopularArticles from './HomePopularArticles.vue'
 
 const props = defineProps({
   query: { type: String, required: true },
@@ -69,13 +70,20 @@ const starters = [
       <p v-else-if="recentError" role="alert">{{ recentError }} <button @click="emit('retry-recent')">Réessayer</button></p>
     </section>
     <p v-if="historyError" class="home-resume-error" role="alert">{{ historyError }}</p>
-    <section class="starting-points" aria-labelledby="starters-title">
-      <h2 id="starters-title">Explorer Wikipédia</h2>
-      <p class="home-section-description">Quelques articles pour commencer une exploration.</p>
-      <div class="starter-links">
-        <button v-for="item in starters" :key="item.title" :disabled="blocked || !!pendingVisit" @click="emit('start', item)">{{ item.title }}</button>
-      </div>
-    </section>
+    <div class="home-discovery">
+      <section class="starting-points" aria-labelledby="starters-title">
+        <h2 id="starters-title">Explorer Wikipédia</h2>
+        <p class="home-section-description">Quelques articles pour commencer une exploration.</p>
+        <div class="starter-links">
+          <button v-for="item in starters" :key="item.title" :disabled="blocked || !!pendingVisit" @click="emit('start', item)">{{ item.title }}</button>
+        </div>
+      </section>
+      <HomePopularArticles
+        :disabled="blocked || pendingVisit"
+        @start="emit('start', $event)"
+        @show-statistics="emit('show-statistics')"
+      />
+    </div>
     <section class="home-about" aria-labelledby="about-title">
       <h2 id="about-title">À propos de Wikipath</h2>
       <p>Wikipath est un projet indépendant qui permet de parcourir Wikipédia à travers un graphe interactif. Vous pouvez lire les articles, visualiser leurs connexions et suivre vos propres parcours.</p>
