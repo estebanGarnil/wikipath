@@ -450,3 +450,17 @@
         font-size: 14px;
     }
 }
+
+/* Thematic starting points */
+.app-shell.is-home .home-discovery .starter-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 16px;
+    row-gap: 0;
+}
+
+.app-shell.is-home .home-discovery .starter-links button {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}

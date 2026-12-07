@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { api } from '../lib/api.js'
 import HomePopularArticles from './HomePopularArticles.vue'
 
 const props = defineProps({
@@ -37,11 +38,46 @@ function containsSearch(target) {
 defineExpose({ containsSearch })
 
 const starters = [
-  {title:'France',description:'Géographie, histoire et société'},
-  {page_id:7,title:'Algèbre linéaire',description:'Vecteurs, matrices et espaces'},
-  {page_id:3,title:'Antoine Meillet',description:'Langues et linguistique'},
-  {title:'Python (langage)',description:'Programmation et informatique'},
+  { title: 'Histoire' },
+  { title: 'Géographie' },
+  { title: 'Physique' },
+  { title: 'Philosophie' },
+  { title: 'Mathématiques' },
+  { title: 'Informatique' },
+  { title: 'Littérature' },
+  { title: 'Astronomie' },
+  { title: 'Biologie' },
+  { title: 'Économie' },
+  { title: 'Art' },
+  { title: 'Politique' },
 ]
+
+const randomBusy = ref(false)
+const randomError = ref('')
+let randomController
+
+async function openRandomArticle() {
+  if (randomBusy.value || props.blocked || props.pendingVisit) return
+  const controller = new AbortController()
+  randomController = controller
+  randomBusy.value = true
+  randomError.value = ''
+  try {
+    const article = await api('/api/articles/random/', { signal: controller.signal, cache: 'no-store' })
+    if (!controller.signal.aborted && !props.blocked && !props.pendingVisit) {
+      emit('start', article)
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) randomError.value = 'Impossible de sélectionner un article. Réessayez.'
+  } finally {
+    if (randomController === controller) {
+      randomBusy.value = false
+      randomController = null
+    }
+  }
+}
+
+onBeforeUnmount(() => randomController?.abort())
 </script>
 
 <template>
@@ -57,9 +93,11 @@ const starters = [
       </div>
     </div>
     <nav class="home-navigation" aria-label="Navigation principale">
+      <button type="button" :disabled="blocked || !!pendingVisit || randomBusy" @click="openRandomArticle">{{ randomBusy ? 'Recherche…' : 'Un article au hasard' }}</button>
       <button type="button" :disabled="blocked || !!pendingVisit" @click="emit('show-games')">Jouer</button>
       <button type="button" :disabled="blocked || !!pendingVisit" @click="emit('show-statistics')">Articles les plus visités</button>
     </nav>
+    <p v-if="randomError" class="home-resume-error" role="alert">{{ randomError }}</p>
     <section v-if="hasUser && (recentBusy || recentJourney || recentError)" class="home-resume" aria-labelledby="resume-title">
       <h2 id="resume-title">Reprendre votre exploration</h2>
       <p v-if="recentBusy" class="muted" role="status">Chargement du dernier parcours…</p>
@@ -72,8 +110,8 @@ const starters = [
     <p v-if="historyError" class="home-resume-error" role="alert">{{ historyError }}</p>
     <div class="home-discovery">
       <section class="starting-points" aria-labelledby="starters-title">
-        <h2 id="starters-title">Explorer Wikipédia</h2>
-        <p class="home-section-description">Quelques articles pour commencer une exploration.</p>
+        <h2 id="starters-title">Explorer par domaine</h2>
+        <p class="home-section-description">Choisissez un domaine pour commencer une exploration.</p>
         <div class="starter-links">
           <button v-for="item in starters" :key="item.title" :disabled="blocked || !!pendingVisit" @click="emit('start', item)">{{ item.title }}</button>
         </div>
