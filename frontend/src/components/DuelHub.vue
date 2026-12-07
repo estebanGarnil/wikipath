@@ -1,13 +1,17 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GraphView from './GraphView.vue'
+import GameHUD from './games/GameHUD.vue'
+import GameCountdown from './games/GameCountdown.vue'
+import GameResult from './games/GameResult.vue'
 import ArticlePanel from './ArticlePanel.vue'
 import { api } from '../lib/api.js'
 import { eventId } from '../lib/pageVisits.js'
 import { branchGraph } from '../lib/branchGraph.js'
-import { clockLabel, durationLabel, moveBody } from '../lib/gameState.js'
+import { moveBody } from '../lib/gameState.js'
 import { duelClock, duelOutcome, isDuelTerminal } from '../lib/duelState.js'
 
+const reviewing = ref(false)
 const props = defineProps({ user: Object })
 const emit = defineEmits(['login', 'back', 'busy', 'working'])
 const inviteCode = ref('')
@@ -189,6 +193,7 @@ async function copyCode() {
 function catalogue() {
   if ((!terminal.value && !unavailable.value) || operationBusy.value || (pending.value && !unavailable.value)) return
   ++revision; stopSocket(); graphController?.abort(); ++graphVersion
+  reviewing.value = false
   state.value=null; remembered.value=null; pending.value=null; unavailable.value=false; cache.value={}; fullscreen.value=false; layout.value={height:0}
   copied.value=false; clockSource=null; clock.value=0; countdown.value=0; graphBusy.value=false; graphError.value=''; collapsed.value=false; error.value=''; persist()
 }
@@ -244,7 +249,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="game-hub" :class="{'game-playing':state && !waiting && revealed}">
+  <section class="game-hub" :class="{'game-playing':state && !waiting && revealed && (!terminal || reviewing)}">
     <div v-if="error" class="game-notice" role="alert">{{ error }}
       <button v-if="pending" :disabled="operationBusy" @click="retry">Réessayer la même action</button>
       <button v-else-if="remembered && !unavailable" :disabled="operationBusy" @click="refresh">Synchroniser</button>
@@ -293,21 +298,24 @@ onBeforeUnmount(() => {
         </ul>
         <div class="duel-actions"><button class="wiki-button wiki-button--primary" :aria-pressed="!!own?.is_ready" :disabled="operationBusy || !!pending" @click="submit('ready',{is_ready:!own?.is_ready})">{{ own?.is_ready ? 'Je ne suis plus prêt' : 'Je suis prêt' }}</button><button class="wiki-link" :disabled="operationBusy || !!pending" @click="abandonDialog.showModal()">Quitter le salon</button></div>
       </main>
-      <main v-else-if="!revealed" class="wiki-duel-menu">
-        <h1 class="wiki-page-title">{{ outcome }}</h1>
-        <p class="wiki-description">Le salon a été fermé avant la révélation du parcours.</p>
-        <button class="wiki-button wiki-button--primary" :disabled="operationBusy || !!pending" @click="catalogue">Autre duel</button>
-      </main>
+      <GameResult v-else-if="terminal && !reviewing" :state="state" mode="duel" :user="user" :busy="operationBusy || !!pending" @restart="catalogue" @review="reviewing = true" />
       <template v-else>
-        <header class="game-status">
-          <div><span class="game-start">{{ state.game.rules_snapshot.start_page_title }} · contre {{ opponent?.username || 'votre adversaire' }}</span><strong>Objectif : {{ state.game.rules_snapshot.target_page_title }}</strong></div>
-          <span v-if="!terminal" class="game-clock" :class="{'game-urgent':clock<=30000}" role="timer" aria-label="Temps restant">{{ clockLabel(clock) }}</span>
-          <span>{{ state.participant.move_count }} liens suivis</span>
-          <button v-if="!terminal" :disabled="operationBusy || !!pending" @click="abandonDialog.showModal()">Abandonner</button>
-          <button v-else :disabled="operationBusy || !!pending" @click="catalogue">Autre duel</button>
-        </header>
-        <div v-if="terminal" class="game-result" role="status"><strong>{{ outcome }}</strong><span v-if="state.participant.status==='succeeded'">{{ durationLabel(state.participant.elapsed_ms) }} · {{ state.participant.move_count }} liens suivis</span><span v-else-if="state.participant.status==='won_forfeit'">Votre adversaire a abandonné.</span></div>
-        <div v-if="!terminal && (countdown>0 || !state.navigation.can_move)" class="duel-countdown" role="status"><p>Le duel commence dans</p><strong>{{ countdown>0 ? Math.ceil(countdown/1000) : '…' }}</strong><p>{{ countdown>0 ? 'Préparez-vous.' : 'Synchronisation du départ…' }}</p></div>
+        <div v-if="reviewing" class="wiki-result-review-bar"><button class="wiki-link" @click="reviewing = false">Retour aux résultats</button></div>
+        <GameHUD
+          :start-title="state.game.rules_snapshot.start_page_title"
+          :target-title="state.game.rules_snapshot.target_page_title"
+          :remaining-ms="clock"
+          :duration-seconds="state.game.rules_snapshot.time_limit_seconds"
+          :move-count="state.participant.move_count"
+          :running="!terminal"
+          :preparing="!terminal && (countdown > 0 || !state.navigation.can_move)"
+          :busy="operationBusy || !!pending"
+          :opponent="opponent?.username || ''"
+          restart-label="Autre duel"
+          @abandon="abandonDialog.showModal()"
+          @restart="catalogue"
+        />
+        <GameCountdown v-if="!terminal && (countdown > 0 || !state.navigation.can_move)" :remaining-ms="countdown" mode="duel" />
         <div v-else-if="page" class="game-workspace" :class="{'game-reading':fullscreen,'game-collapsed':collapsed}">
           <aside class="game-path" :style="{paddingBottom:fullscreen ? '8px' : layout.height+'px'}"><button class="game-path-toggle" :aria-expanded="!collapsed" @click="collapsed=!collapsed">Parcours {{ collapsed ? '›' : '‹' }}</button><ol><li v-for="(step,index) in path" :key="step.position"><button :disabled="locked || index===path.length-1 || step.page_id===page.page_id" :aria-current="index===path.length-1 ? 'step' : undefined" :title="step.title" @click="move(step.page_id,step.position)"><span>{{ index+1 }}</span><span v-if="!collapsed">{{ step.title }}</span></button></li></ol></aside>
           <section v-if="!fullscreen" class="game-explorer"><div class="game-graph"><GraphView ref="graph" :layout-key="collapsed" :nodes="visible.nodes" :edges="visible.edges" :selected="page.page_id" @select="selectNode" /><div class="game-graph-tools"><button :disabled="graphBusy || !neighborhood?.has_more || neighborhood?.edges.length>=80" @click="loadNeighbors(true)">{{ graphBusy ? '…' : '+20 voisins' }}</button><button @click="graph?.fit()">Recentrer</button></div><p v-if="graphError" class="game-graph-error" role="alert">{{ graphError }} <button @click="loadNeighbors(!!neighborhood)">Réessayer</button></p></div><div :style="{height:layout.height+'px',flexShrink:0}"></div></section>

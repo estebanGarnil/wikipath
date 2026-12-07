@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GraphView from './GraphView.vue'
 import GameHUD from './games/GameHUD.vue'
+import GameCountdown from './games/GameCountdown.vue'
 import GameResult from './games/GameResult.vue'
 import ArticlePanel from './ArticlePanel.vue'
 import { api } from '../lib/api.js'
@@ -394,21 +395,7 @@ onBeforeUnmount(() => {
         @restart="catalogue"
       />
       <p v-if="operationBusy" class="game-saving" role="status">Synchronisation de la partie…</p>
-      <div
-          v-if="preparing"
-          class="wiki-solo-countdown"
-          role="status"
-      >
-          <p>La partie commence dans</p>
-
-          <strong>
-              {{ countdown > 0
-                  ? Math.ceil(countdown / 1000)
-                  : '…' }}
-          </strong>
-
-          <p>Préparez-vous.</p>
-      </div>
+      <GameCountdown v-if="preparing" :remaining-ms="countdown" mode="solo" />
       <div v-else class="game-workspace" :class="{'game-reading':fullscreen,'game-collapsed':collapsed}">
         <aside class="game-path" :style="{paddingBottom:fullscreen ? '8px' : layout.height+'px'}"><button class="game-path-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">Parcours {{ collapsed ? '›' : '‹' }}</button>
           <ol><li v-for="(step,index) in path" :key="step.position"><button :disabled="locked || index === path.length-1 || step.page_id === page.page_id" :aria-current="index === path.length-1 ? 'step' : undefined" :title="step.title" @click="move(step.page_id,step.position)"><span>{{ index+1 }}</span><span v-if="!collapsed">{{ step.title }}</span></button></li></ol>
