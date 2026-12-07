@@ -1,0 +1,258 @@
+
+/* Wikipath — Game selection hub */
+
+.wiki-games-menu {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    margin: 0;
+    padding: 48px max(
+        32px,
+        calc((100% - var(--wiki-content-width, 1024px) + 64px) / 2)
+    );
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable both-edges;
+}
+
+
+/* Navigation and introduction */
+
+.wiki-games-navigation {
+    margin-bottom: 24px;
+}
+
+.wiki-games-heading {
+    margin-bottom: 32px;
+}
+
+.wiki-games-heading .wiki-page-title {
+    margin-bottom: 12px;
+}
+
+.wiki-games-heading p {
+    max-width: 760px;
+    margin: 0;
+}
+
+
+/* Game modes */
+
+.wiki-games-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 48px;
+    margin-top: 32px;
+}
+
+.wiki-game-mode {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.wiki-game-mode .wiki-section-title {
+    width: 100%;
+    margin-bottom: 12px;
+}
+
+.wiki-game-meta {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--wiki-color-muted, #54595d);
+}
+
+.wiki-game-description {
+    margin: 0 0 20px;
+}
+
+.wiki-game-resume {
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--wiki-color-border, #c8ccd1);
+    color: var(--wiki-color-muted, #54595d);
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.wiki-game-action {
+    margin-top: auto;
+}
+
+
+/* Graph illustrations */
+
+.wiki-game-illustration {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+}
+
+.wiki-game-illustration svg {
+    display: block;
+    width: 100%;
+    max-width: 320px;
+    height: auto;
+    overflow: visible;
+}
+
+.game-diagram-secondary {
+    fill: none;
+    stroke: var(--wiki-color-border, #c8ccd1);
+    stroke-width: 1.25;
+}
+
+.game-diagram-primary {
+    fill: none;
+    stroke: var(--wiki-color-link, #0645ad);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.game-diagram-opponent {
+    fill: none;
+    stroke: #72777d;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.game-diagram-node {
+    fill: #fff;
+    stroke: #a2a9b1;
+    stroke-width: 1.25;
+}
+
+.game-diagram-active-node {
+    fill: #fff;
+    stroke: var(--wiki-color-link, #0645ad);
+    stroke-width: 1.75;
+}
+
+.game-diagram-opponent-node {
+    fill: #fff;
+    stroke: #72777d;
+    stroke-width: 1.75;
+}
+
+.game-diagram-start {
+    fill: var(--wiki-color-text, #202122);
+}
+
+.game-diagram-target {
+    fill: var(--wiki-color-link, #0645ad);
+}
+
+.game-diagram-label,
+.game-diagram-player-one,
+.game-diagram-player-two {
+    font-family: var(--wiki-font-body, Arial, sans-serif);
+    font-size: 11px;
+    font-weight: 400;
+    text-anchor: middle;
+}
+
+.game-diagram-label,
+.game-diagram-player-two {
+    fill: var(--wiki-color-muted, #54595d);
+}
+
+.game-diagram-player-one {
+    fill: var(--wiki-color-link, #0645ad);
+}
+
+
+/* Rules */
+
+.wiki-game-rules {
+    margin-top: 48px;
+}
+
+.wiki-game-rules > p {
+    margin: 0 0 12px;
+    max-width: 80ch;
+}
+
+.wiki-game-rules ol {
+    margin: 16px 0 24px;
+    padding-left: 24px;
+    font-size: var(--wiki-font-size-body, 15px);
+    line-height: 1.65;
+}
+
+.wiki-game-rules li {
+    padding-left: 4px;
+    margin-bottom: 8px;
+}
+
+
+/* Navigation inside game modes */
+
+.games-shell .games-mode-bar {
+    border-bottom-color: var(--wiki-color-border, #c8ccd1);
+}
+
+.games-shell .games-mode-bar button {
+    color: var(--wiki-color-link, #0645ad);
+    background: transparent;
+}
+
+.games-shell .games-mode-bar button:hover:not(:disabled) {
+    background: transparent;
+    text-decoration: underline;
+}
+
+
+/* Mobile */
+
+@media (max-width: 650px) {
+    .wiki-games-menu {
+        padding: 24px 16px 32px;
+    }
+
+    .wiki-games-navigation {
+        margin-bottom: 12px;
+    }
+
+    .wiki-games-heading {
+        margin-bottom: 24px;
+    }
+
+    .wiki-games-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
+        margin-top: 24px;
+    }
+
+    .wiki-game-illustration {
+        padding: 8px 16px;
+        margin-bottom: 12px;
+    }
+
+    .wiki-game-illustration svg {
+        max-width: 280px;
+    }
+
+    .wiki-game-description {
+        margin-bottom: 12px;
+    }
+
+    .wiki-game-action {
+        min-height: 44px;
+    }
+
+    .wiki-game-rules {
+        margin-top: 32px;
+    }
+
+    .wiki-game-rules ol {
+        padding-left: 20px;
+    }
+}
