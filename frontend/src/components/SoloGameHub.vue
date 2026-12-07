@@ -9,20 +9,32 @@ import { clockLabel, durationLabel, moveBody, gamePaginationPath } from '../lib/
 
 const props = defineProps({ user: Object })
 const emit = defineEmits(['login', 'back', 'busy', 'working'])
-const challenges = ref([]), state = ref(null), operationBusy = ref(false), error = ref('')
-const pending = ref(null), remembered = ref(null), storageError = ref(''), loading = ref(true)
+const state = ref(null), operationBusy = ref(false), error = ref('')
+const pending = ref(null), remembered = ref(null), storageError = ref('')
 const cache = shallowRef({}), graphBusy = ref(false), graphError = ref(''), graph = ref(null)
 const fullscreen = ref(false), layout = ref({ height: 0 }), collapsed = ref(false)
 const board = ref(null), boardChallenge = ref(null), boardBusy = ref(false), boardError = ref('')
 const abandonDialog = ref(null)
 const clock = ref(0)
+const countdown = ref(0)
+let countdownBaseline = 0
+const running = computed(
+    () => state.value?.game.status === 'running'
+)
+const preparing = computed(
+    () => running.value &&
+        (
+            countdown.value > 0 ||
+            !active.value
+        )
+)
 let anchor = 0, baseline = 0, ticker, stopped = false, graphController, graphVersion = 0, boardVersion = 0
-let expiryChecked = false
+let expiryChecked = false, nextBoundarySync = 0
 const storageKey = computed(() => props.user ? `wikipath-solo-v1:${props.user.id}` : null)
 const page = computed(() => state.value ? { page_id: state.value.participant.current_page_id, title: state.value.participant.current_page_title } : null)
 const path = computed(() => state.value?.navigation?.path || [])
 const active = computed(() => state.value?.navigation?.can_move === true)
-const locked = computed(() => operationBusy.value || !!pending.value || !active.value || clock.value <= 0)
+const locked = computed(() => operationBusy.value || !!pending.value || !active.value || countdown.value > 0 || clock.value <= 0)
 const visible = computed(() => branchGraph(path.value, cache.value))
 const neighborhood = computed(() => page.value ? cache.value[`${page.value.page_id}:out`] : null)
 const outcome = computed(() => ({succeeded:'Défi réussi', timed_out:'Temps écoulé', abandoned:'Partie abandonnée'})[state.value?.participant.status] || 'Partie terminée')
@@ -52,11 +64,22 @@ function remember() {
   } catch { storageError.value = 'Impossible de relire la partie précédente.' }
 }
 function adopt(data) {
-  state.value = data
-  remembered.value = data.game.id
-  baseline = data.remaining_ms; anchor = performance.now(); clock.value = baseline; expiryChecked = false
-  persist()
-  loadNeighbors()
+    state.value = data
+    remembered.value = data.game.id
+
+    baseline = data.remaining_ms
+    countdownBaseline = data.starts_in_ms || 0
+
+    anchor = performance.now()
+
+    clock.value = baseline
+    countdown.value = countdownBaseline
+
+    expiryChecked = false
+    nextBoundarySync = 0
+
+    persist()
+    loadNeighbors()
 }
 async function refresh() {
   if (!remembered.value) return
@@ -70,22 +93,44 @@ async function resume() {
   try { await refresh() }
   catch (err) {
     error.value = err.message
-    if (err.status === 404) { remembered.value = null; persist() }
+    if (err.status === 404) {
+      graphController?.abort(); ++graphVersion
+      state.value = null; remembered.value = null; cache.value = {}
+      clock.value = 0; countdown.value = 0; baseline = 0; countdownBaseline = 0
+      fullscreen.value = false; collapsed.value = false; layout.value = {height:0}
+      graphBusy.value = false; graphError.value = ''
+      persist()
+    }
   } finally { operationBusy.value = false }
 }
-async function loadChallenges() {
-  loading.value = true; error.value = ''
-  try { challenges.value = (await api('/api/games/challenges/')).results }
-  catch (err) { error.value = err.message }
-  finally { loading.value = false }
-}
-async function start(challenge) {
-  if (!props.user) { emit('login'); return }
-  if (operationBusy.value || pending.value || active.value) return
-  const id = eventId()
-  remembered.value = id
-  pending.value = {kind:'start', body:{game_id:id, challenge_id:challenge.id}}
-  persist(); await retry()
+async function start() {
+    if (!props.user) {
+        emit('login')
+        return
+    }
+
+    if (
+        operationBusy.value ||
+        pending.value ||
+        remembered.value ||
+        state.value
+    ) {
+        return
+    }
+
+    const id = eventId()
+
+    remembered.value = id
+
+    pending.value = {
+        kind: 'start',
+        body: {
+            game_id: id
+        }
+    }
+
+    persist()
+    await retry()
 }
 async function retry() {
   if (operationBusy.value || !pending.value) return
@@ -125,13 +170,17 @@ function follow(data) {
 }
 async function abandon() {
   abandonDialog.value?.close()
-  if (locked.value) return
+  if (!running.value || operationBusy.value || pending.value) return
   pending.value = {kind:'abandon', body:{}}
   persist(); await retry()
 }
 function catalogue() {
-  if (active.value || pending.value) return
+  if (running.value || pending.value || operationBusy.value) return
+  graphController?.abort(); ++graphVersion
   state.value = null; cache.value = {}; fullscreen.value = false; layout.value = {height:0}
+  collapsed.value = false; graphBusy.value = false; graphError.value = ''
+  baseline = 0; countdownBaseline = 0; clock.value = 0; countdown.value = 0
+  nextBoundarySync = 0; error.value = ''
   remembered.value = null; persist()
 }
 async function loadNeighbors(more = false) {
@@ -168,63 +217,202 @@ function resultBoard() {
   showBoard({id:state.value.game.challenge_id, ...state.value.game.rules_snapshot})
 }
 function visibility() {
-  if (document.visibilityState === 'visible' && active.value && !operationBusy.value && !pending.value) resume()
+  if (document.visibilityState === 'visible' && running.value && !operationBusy.value && !pending.value) resume()
 }
 watch(fullscreen, value => { if (!value) loadNeighbors() })
 function unload(event) {
-  if (active.value || pending.value) { event.preventDefault(); event.returnValue = '' }
+  if (running.value || pending.value) { event.preventDefault(); event.returnValue = '' }
 }
 onMounted(async () => {
   remember()
   ticker = setInterval(() => {
-    clock.value = Math.max(0, baseline - (performance.now() - anchor))
-    if (active.value && clock.value === 0 && !expiryChecked && !operationBusy.value && !pending.value) {
-      expiryChecked = true; resume()
-    }
+      const elapsed = performance.now() - anchor
+
+      countdown.value = Math.max(
+          0,
+          countdownBaseline - elapsed
+      )
+
+      clock.value = Math.max(
+          0,
+          baseline - Math.max(
+              0,
+              elapsed - countdownBaseline
+          )
+      )
+
+      const needsStartSync =
+          running.value &&
+          countdown.value === 0 &&
+          !active.value
+
+      const needsExpirySync =
+          running.value &&
+          clock.value === 0
+
+      if (
+          (needsStartSync || needsExpirySync) &&
+          !expiryChecked &&
+          performance.now() >= nextBoundarySync &&
+          !operationBusy.value &&
+          !pending.value
+      ) {
+          expiryChecked = true
+
+          void resume().finally(() => {
+              expiryChecked = false
+              nextBoundarySync = performance.now() + 1500
+          })
+      }
   }, 250)
   document.addEventListener('visibilitychange', visibility)
   window.addEventListener('beforeunload', unload)
-  await loadChallenges()
   if (remembered.value && !stopped) {
     await resume()
     if (!stopped && ['finished','cancelled'].includes(state.value?.game.status) && !pending.value) catalogue()
   }
 })
 onBeforeUnmount(() => {
-  stopped = true; graphController?.abort(); clearInterval(ticker)
+  stopped = true; ++graphVersion; ++boardVersion; graphController?.abort(); clearInterval(ticker)
   document.removeEventListener('visibilitychange', visibility); window.removeEventListener('beforeunload', unload)
 })
 </script>
 
 <template>
   <section class="game-hub" :class="{'game-playing':!!state}">
-    <div v-if="error" class="game-notice" role="alert">{{ error }} <button v-if="pending" :disabled="operationBusy" @click="retry">Réessayer la même action</button><button v-else-if="remembered" :disabled="operationBusy" @click="resume">Synchroniser</button><button v-else @click="loadChallenges">Recharger</button><button v-if="!user" @click="emit('login')">Se connecter</button></div>
+    <div v-if="error" class="game-notice" role="alert">{{ error }} <button v-if="pending" :disabled="operationBusy" @click="retry">Réessayer la même action</button><button v-else-if="remembered" :disabled="operationBusy" @click="resume">Synchroniser</button><button v-if="!user" @click="emit('login')">Se connecter</button></div>
     <p v-if="storageError" class="game-notice" role="status">{{ storageError }}</p>
     <template v-if="!state">
-      <div class="game-catalogue">
-        <button class="game-back" @click="emit('back')">← Modes de jeu</button>
-        <h1>Contre-la-montre</h1><p>Rejoignez l’article cible en moins de cinq minutes, de lien en lien.</p>
-        <p v-if="!user">Connectez-vous pour jouer et enregistrer votre meilleur temps. <button @click="emit('login')">Se connecter</button></p>
-        <p v-if="loading || operationBusy" role="status">Chargement…</p>
-        <button v-if="remembered && !operationBusy" @click="resume">Reprendre la tentative</button>
-        <div class="game-challenges"><article v-for="challenge in challenges" :key="challenge.id" class="game-challenge">
-          <span class="game-start">{{ challenge.start_page_title }}</span><h2><span aria-hidden="true">→ </span>{{ challenge.target_page_title }}</h2>
-          <p>{{ challenge.time_limit_seconds / 60 }} min · un chemin en {{ challenge.shortest_path_length }} liens parmi les 20 premiers voisins</p>
-          <div><button class="game-primary" :disabled="operationBusy || !!pending || !!remembered" @click="start(challenge)">Jouer</button><button @click="showBoard(challenge)">Classement</button></div>
-        </article></div>
-      </div>
+        <main class="wiki-solo-menu">
+            <header class="wiki-solo-heading">
+                <h1 class="wiki-page-title">
+                    Contre-la-montre
+                </h1>
+
+                <p class="wiki-description">
+                    Deux articles vous seront attribués au hasard.
+                    Vous disposez de cinq minutes pour rejoindre
+                    votre destination en suivant les liens de Wikipédia.
+                </p>
+            </header>
+
+            <section class="wiki-solo-launch">
+                <svg
+                    viewBox="0 0 340 145"
+                    class="wiki-solo-illustration"
+                    aria-hidden="true"
+                >
+                    <g
+                        fill="none"
+                        stroke="#c8ccd1"
+                        stroke-width="1.5"
+                    >
+                        <path d="M30 72 L100 30 L170 78 L245 35 L310 72"/>
+                        <path d="M30 72 L105 120 L170 78 L240 120 L310 72"/>
+                        <path d="M100 30 L245 35"/>
+                        <path d="M105 120 L240 120"/>
+                    </g>
+
+                    <g fill="#fff" stroke="#a2a9b1">
+                        <circle cx="100" cy="30" r="7"/>
+                        <circle cx="170" cy="78" r="7"/>
+                        <circle cx="245" cy="35" r="7"/>
+                        <circle cx="105" cy="120" r="7"/>
+                        <circle cx="240" cy="120" r="7"/>
+                    </g>
+
+                    <circle cx="30" cy="72" r="15" fill="#202122"/>
+                    <circle cx="310" cy="72" r="15" fill="#0645ad"/>
+
+                    <g fill="#fff" text-anchor="middle" font-size="15">
+                        <text x="30" y="77">?</text>
+                        <text x="310" y="77">?</text>
+                    </g>
+
+                    <g fill="#54595d" text-anchor="middle" font-size="11">
+                        <text x="30" y="101">Départ</text>
+                        <text x="310" y="101">Cible</text>
+                    </g>
+                </svg>
+
+                <strong class="wiki-solo-duration">
+                    05:00
+                </strong>
+
+                <p class="wiki-muted">
+                    Temps disponible
+                </p>
+
+                <button
+                    v-if="remembered"
+                    class="wiki-button wiki-button--primary"
+                    :disabled="operationBusy"
+                    @click="resume"
+                >
+                    Reprendre la partie
+                </button>
+
+                <button
+                    v-else
+                    class="wiki-button wiki-button--primary"
+                    :disabled="operationBusy || !!pending"
+                    @click="start"
+                >
+                    {{ operationBusy
+                        ? 'Préparation…'
+                        : 'Lancer une partie' }}
+                </button>
+
+                <p class="wiki-muted">
+                    Le parcours sera révélé au lancement.
+                </p>
+
+                <p v-if="!user" class="wiki-muted">
+                    Un compte est nécessaire pour jouer.
+                </p>
+            </section>
+
+            <section class="wiki-solo-rules">
+                <h2 class="wiki-section-title">
+                    Règles du contre-la-montre
+                </h2>
+
+                <ul>
+                    <li>Le parcours est attribué aléatoirement.</li>
+                    <li>Vous disposez de cinq minutes.</li>
+                    <li>Seuls les liens de Wikipédia sont utilisables.</li>
+                    <li>Vous pouvez revenir aux étapes précédentes.</li>
+                    <li>Votre résultat est enregistré à l'arrivée.</li>
+                </ul>
+            </section>
+        </main>
     </template>
     <template v-else>
       <header class="game-status">
         <div><span class="game-start">Depuis {{ state.game.rules_snapshot.start_page_title }}</span><strong>Objectif : {{ state.game.rules_snapshot.target_page_title }}</strong></div>
-        <span v-if="active" class="game-clock" :class="{'game-urgent':clock <= 30000}" role="timer" aria-label="Temps restant">{{ clockLabel(clock) }}</span>
+        <span v-if="running" class="game-clock" :class="{'game-urgent':clock <= 30000}" role="timer" aria-label="Temps restant">{{ clockLabel(clock) }}</span>
         <span>{{ state.participant.move_count }} liens suivis</span>
-        <button v-if="active" :disabled="locked" @click="abandonDialog.showModal()">Abandonner</button>
-        <button v-else :disabled="operationBusy || !!pending" @click="catalogue">Autres défis</button>
+        <button v-if="running" :disabled="operationBusy || !!pending" @click="abandonDialog.showModal()">Abandonner</button>
+        <button v-else :disabled="operationBusy || !!pending" @click="catalogue">Nouvelle partie</button>
       </header>
-      <div v-if="!active" class="game-result" role="status"><strong>{{ outcome }}</strong><span v-if="state.participant.status === 'succeeded'">{{ durationLabel(state.participant.elapsed_ms) }} · {{ state.participant.move_count }} liens suivis</span><button @click="resultBoard">Voir le classement</button></div>
+      <div v-if="!running" class="game-result" role="status"><strong>{{ outcome }}</strong><span v-if="state.participant.status === 'succeeded'">{{ durationLabel(state.participant.elapsed_ms) }} · {{ state.participant.move_count }} liens suivis</span><button @click="resultBoard">Voir le classement</button></div>
       <p v-if="operationBusy" class="game-saving" role="status">Synchronisation de la partie…</p>
-      <div class="game-workspace" :class="{'game-reading':fullscreen,'game-collapsed':collapsed}">
+      <div
+          v-if="preparing"
+          class="wiki-solo-countdown"
+          role="status"
+      >
+          <p>La partie commence dans</p>
+
+          <strong>
+              {{ countdown > 0
+                  ? Math.ceil(countdown / 1000)
+                  : '…' }}
+          </strong>
+
+          <p>Préparez-vous.</p>
+      </div>
+      <div v-else class="game-workspace" :class="{'game-reading':fullscreen,'game-collapsed':collapsed}">
         <aside class="game-path" :style="{paddingBottom:fullscreen ? '8px' : layout.height+'px'}"><button class="game-path-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">Parcours {{ collapsed ? '›' : '‹' }}</button>
           <ol><li v-for="(step,index) in path" :key="step.position"><button :disabled="locked || index === path.length-1 || step.page_id === page.page_id" :aria-current="index === path.length-1 ? 'step' : undefined" :title="step.title" @click="move(step.page_id,step.position)"><span>{{ index+1 }}</span><span v-if="!collapsed">{{ step.title }}</span></button></li></ol>
         </aside>
@@ -246,3 +434,4 @@ onBeforeUnmount(() => {
   </section>
 </template>
 <style src="../games.css"></style>
+<style src="../solo.css"></style>

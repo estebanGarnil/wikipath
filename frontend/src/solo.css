@@ -1,0 +1,116 @@
+
+/* Wikipath — Random solo game */
+
+.wiki-solo-menu {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    margin: 0;
+    padding: 48px max(
+        32px,
+        calc((100% - var(--wiki-content-width, 1024px) + 64px) / 2)
+    );
+}
+
+.wiki-solo-heading {
+    margin-bottom: 32px;
+}
+
+.wiki-solo-heading h1 {
+    margin-bottom: 12px;
+}
+
+.wiki-solo-heading p {
+    max-width: 760px;
+    margin: 0;
+}
+
+.wiki-solo-launch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 0 40px;
+    text-align: center;
+}
+
+.wiki-solo-illustration {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    margin-bottom: 24px;
+}
+
+.wiki-solo-duration {
+    font-family: var(--wiki-font-heading);
+    font-size: 48px;
+    line-height: 1.2;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.wiki-solo-launch .wiki-muted {
+    margin: 8px 0;
+}
+
+.wiki-solo-launch .wiki-button {
+    margin: 20px 0 8px;
+    padding: 12px 24px;
+    min-height: 44px;
+}
+
+.wiki-solo-rules {
+    margin-top: 24px;
+}
+
+.wiki-solo-rules ul {
+    padding-left: 24px;
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+.wiki-solo-countdown {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+    padding: 24px;
+    text-align: center;
+}
+
+.wiki-solo-countdown p {
+    color: var(--wiki-color-muted, #54595d);
+    font-size: 15px;
+}
+
+.wiki-solo-countdown strong {
+    font-family: var(--wiki-font-heading);
+    font-weight: 400;
+    font-size: 96px;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 650px) {
+    .wiki-solo-menu {
+        padding: 24px 16px 32px;
+    }
+
+    .wiki-solo-heading {
+        margin-bottom: 24px;
+    }
+
+    .wiki-solo-launch {
+        padding: 16px 0 24px;
+    }
+
+    .wiki-solo-duration {
+        font-size: 40px;
+    }
+
+    .wiki-solo-countdown strong {
+        font-size: 72px;
+    }
+}
