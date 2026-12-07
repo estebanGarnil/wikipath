@@ -20,11 +20,12 @@ class ChallengeSerializer(serializers.ModelSerializer):
 
 
 class SoloCreateSerializer(serializers.Serializer):
-    challenge_id = serializers.UUIDField()
-
-    # Généré une fois par le client, conservé lors d'un réessai.
     game_id = serializers.UUIDField()
 
+    challenge_id = serializers.UUIDField(
+        required=False,
+        write_only=True,
+    )
 
 class GameParticipantSerializer(serializers.ModelSerializer):
     class Meta:

@@ -27,11 +27,29 @@ from .pagination import LeaderboardPagination
 
 def game_response(game, participant, now):
     remaining_ms = 0
+    starts_in_ms = 0
 
-    if game.status == Game.Status.RUNNING and game.deadline_at is not None:
+    if (
+        game.status == Game.Status.RUNNING
+        and game.deadline_at is not None
+        and game.started_at is not None
+    ):
+        starts_in_ms = max(
+            0,
+            int(
+                (game.started_at - now).total_seconds()
+                * 1000
+            ),
+        )
+
         remaining_ms = max(
             0,
-            int((game.deadline_at - now).total_seconds() * 1000),
+            int(
+                (
+                    game.deadline_at
+                    - max(now, game.started_at)
+                ).total_seconds() * 1000
+            ),
         )
 
     return {
@@ -39,6 +57,7 @@ def game_response(game, participant, now):
         "participant": GameParticipantSerializer(participant).data,
         "server_now": now.isoformat(),
         "remaining_ms": remaining_ms,
+        "starts_in_ms": starts_in_ms,
     }
 
 

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from random import choice
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -34,19 +35,27 @@ def expire_solo(game, participant, now):
 
 
 @transaction.atomic
-def create_solo(*, user, challenge_id, game_id):
-    # Sérialise les demandes de création du même utilisateur,
-    # notamment deux réessais simultanés.
+@transaction.atomic
+def create_solo(*, user, game_id, challenge_id=None):
     user_model = get_user_model()
     user_model.objects.select_for_update().get(pk=user.pk)
 
-    existing = Game.objects.select_for_update().filter(pk=game_id).first()
+    # Une requête répétée doit retrouver la même partie
+    # et ne jamais provoquer un nouveau tirage.
+    existing = (
+        Game.objects.select_for_update()
+        .filter(pk=game_id)
+        .first()
+    )
 
     if existing is not None:
         if (
             existing.created_by_id != user.pk
             or existing.mode != Game.Mode.SOLO
-            or existing.challenge_id != challenge_id
+            or (
+                challenge_id is not None
+                and existing.challenge_id != challenge_id
+            )
         ):
             raise GameConflict()
 
@@ -57,16 +66,69 @@ def create_solo(*, user, challenge_id, game_id):
 
         now = timezone.now()
         expire_solo(existing, participant, now)
+
         return existing, participant, False, now
 
-    challenge = (
-        Challenge.objects.select_for_update()
-        .filter(pk=challenge_id, is_active=True)
+    # Empêcher le lancement de plusieurs parties simultanées.
+    current_game = (
+        Game.objects.select_for_update()
+        .filter(
+            created_by=user,
+            mode=Game.Mode.SOLO,
+            status=Game.Status.RUNNING,
+        )
         .first()
     )
 
+    if current_game is not None:
+        current_participant = (
+            GameParticipant.objects.select_for_update()
+            .get(game=current_game, user=user)
+        )
+
+        expire_solo(
+            current_game,
+            current_participant,
+            timezone.now(),
+        )
+
+        if current_game.status == Game.Status.RUNNING:
+            raise GameConflict(
+                "Une partie est déjà en cours."
+            )
+
+    # Sélection exclusivement parmi les défis actifs.
+    challenges = Challenge.objects.filter(is_active=True)
+
+    if challenge_id is not None:
+        # Compatibilité avec les anciennes requêtes.
+        challenge = (
+            challenges.select_for_update()
+            .filter(pk=challenge_id)
+            .first()
+        )
+    else:
+        challenge_ids = list(
+            challenges.filter(
+                time_limit_seconds=300,
+            ).values_list("id", flat=True)
+        )
+
+        if not challenge_ids:
+            raise NotFound(
+                "Aucun parcours validé n'est disponible."
+            )
+
+        challenge = (
+            challenges.select_for_update()
+            .filter(pk=choice(challenge_ids))
+            .first()
+        )
+
     if challenge is None:
-        raise NotFound("Défi absent ou indisponible.")
+        raise NotFound(
+            "Défi absent ou indisponible."
+        )
 
     rules = {
         "schema": 1,
@@ -86,6 +148,13 @@ def create_solo(*, user, challenge_id, game_id):
 
     now = timezone.now()
 
+    # Trois secondes de préparation avant le début du jeu.
+    started_at = now + timedelta(seconds=3)
+
+    deadline_at = started_at + timedelta(
+        seconds=challenge.time_limit_seconds
+    )
+
     game = Game.objects.create(
         id=game_id,
         challenge=challenge,
@@ -93,8 +162,8 @@ def create_solo(*, user, challenge_id, game_id):
         mode=Game.Mode.SOLO,
         status=Game.Status.RUNNING,
         rules_snapshot=rules,
-        started_at=now,
-        deadline_at=now + timedelta(seconds=challenge.time_limit_seconds),
+        started_at=started_at,
+        deadline_at=deadline_at,
     )
 
     participant = GameParticipant.objects.create(
@@ -107,7 +176,6 @@ def create_solo(*, user, challenge_id, game_id):
     )
 
     return game, participant, True, now
-
 
 @transaction.atomic
 def get_solo(*, user, game_id):
@@ -143,6 +211,8 @@ def get_solo(*, user, game_id):
     can_move = (
         game.status == Game.Status.RUNNING
         and participant.status == GameParticipant.Status.PLAYING
+        and game.started_at is not None
+        and now >= game.started_at
     )
 
     navigation = {
@@ -257,6 +327,16 @@ def move_solo(
         return (
             game, participant, None, False, now,
             "La partie est terminée.",
+        )
+
+    if game.started_at is None or now < game.started_at:
+        return (
+            game,
+            participant,
+            None,
+            False,
+            now,
+            "La partie n'a pas encore commencé.",
         )
 
     last_position = (
