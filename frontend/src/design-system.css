@@ -1,0 +1,313 @@
+
+/* Wikipath — Shared visual identity */
+
+:root {
+    /* Colors */
+    --wiki-color-background: #ffffff;
+    --wiki-color-surface: #f8f9fa;
+    --wiki-color-hover: #eaecf0;
+
+    --wiki-color-text: #202122;
+    --wiki-color-muted: #54595d;
+    --wiki-color-link: #0645ad;
+    --wiki-color-link-hover: #0645ad;
+
+    --wiki-color-border: #c8ccd1;
+    --wiki-color-border-strong: #a2a9b1;
+    --wiki-color-input-border: #72777d;
+
+    --wiki-color-primary: #0645ad;
+    --wiki-color-primary-hover: #053b91;
+    --wiki-color-error: #b32424;
+
+    /* Typography */
+    --wiki-font-heading: Georgia, "Times New Roman", serif;
+    --wiki-font-body: Arial, Helvetica, sans-serif;
+
+    --wiki-font-size-small: 13px;
+    --wiki-font-size-body: 15px;
+    --wiki-font-size-section: 23px;
+    --wiki-font-size-page: 34px;
+
+    --wiki-line-height-body: 1.65;
+    --wiki-line-height-heading: 1.25;
+
+    /* Spacing */
+    --wiki-space-1: 4px;
+    --wiki-space-2: 8px;
+    --wiki-space-3: 12px;
+    --wiki-space-4: 16px;
+    --wiki-space-5: 24px;
+    --wiki-space-6: 32px;
+    --wiki-space-7: 48px;
+
+    /* Layout */
+    --wiki-content-width: 1024px;
+    --wiki-border-radius: 0;
+}
+
+
+/* Base typography */
+
+body {
+    font-family: var(--wiki-font-body);
+    color: var(--wiki-color-text);
+    background: var(--wiki-color-background);
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: var(--wiki-font-body);
+}
+
+
+/* Shared page layout */
+
+.wiki-page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--wiki-space-7)
+        max(
+            var(--wiki-space-6),
+            calc((100% - var(--wiki-content-width)) / 2)
+        );
+}
+
+.wiki-page-title {
+    margin: 0 0 var(--wiki-space-5);
+    font-family: var(--wiki-font-heading);
+    font-size: var(--wiki-font-size-page);
+    font-weight: 400;
+    line-height: var(--wiki-line-height-heading);
+    letter-spacing: 0;
+}
+
+.wiki-section-title {
+    margin: 0 0 var(--wiki-space-4);
+    padding-bottom: var(--wiki-space-2);
+    border-bottom: 1px solid var(--wiki-color-border);
+    font-family: var(--wiki-font-heading);
+    font-size: var(--wiki-font-size-section);
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.wiki-description {
+    font-size: var(--wiki-font-size-body);
+    line-height: var(--wiki-line-height-body);
+    color: var(--wiki-color-text);
+}
+
+.wiki-muted {
+    font-size: var(--wiki-font-size-small);
+    line-height: 1.6;
+    color: var(--wiki-color-muted);
+}
+
+
+/* Text links */
+
+.wiki-link {
+    color: var(--wiki-color-link);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+button.wiki-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: var(--wiki-font-size-body);
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.wiki-link:hover:not(:disabled) {
+    background: transparent;
+    text-decoration: underline;
+}
+
+.wiki-link:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+
+/* Action buttons */
+
+.wiki-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wiki-space-2);
+
+    min-height: 36px;
+    padding: 8px 14px;
+
+    border: 1px solid var(--wiki-color-border-strong);
+    border-radius: var(--wiki-border-radius);
+    background: var(--wiki-color-background);
+    color: var(--wiki-color-text);
+
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.wiki-button:hover:not(:disabled) {
+    background: var(--wiki-color-surface);
+    border-color: var(--wiki-color-input-border);
+}
+
+.wiki-button--primary {
+    border-color: var(--wiki-color-primary);
+    background: var(--wiki-color-primary);
+    color: #ffffff;
+}
+
+.wiki-button--primary:hover:not(:disabled) {
+    border-color: var(--wiki-color-primary-hover);
+    background: var(--wiki-color-primary-hover);
+}
+
+.wiki-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+
+/* Shared input fields */
+
+.wiki-input {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--wiki-color-input-border);
+    border-radius: var(--wiki-border-radius);
+    background: var(--wiki-color-background);
+    color: var(--wiki-color-text);
+    font-size: var(--wiki-font-size-body);
+}
+
+.wiki-input:focus {
+    border-color: var(--wiki-color-primary);
+}
+
+
+/* Shared header */
+
+.app-shell .topbar {
+    border-bottom-color: var(--wiki-color-border);
+}
+
+.app-shell .topbar .wordmark {
+    color: var(--wiki-color-text);
+    font-family: var(--wiki-font-heading);
+    text-decoration: none;
+}
+
+.app-shell .topbar .account-actions > button {
+    color: var(--wiki-color-link);
+    border-color: transparent;
+    background: transparent;
+    border-radius: 0;
+}
+
+.app-shell .topbar .account-actions > button:hover:not(:disabled) {
+    border-color: transparent;
+    background: transparent;
+    text-decoration: underline;
+}
+
+.app-shell .topbar .account-toggle[aria-expanded="true"] {
+    background: var(--wiki-color-surface);
+}
+
+.app-shell .topbar .account-dropdown {
+    border-color: var(--wiki-color-border-strong);
+    border-radius: 0;
+}
+
+.app-shell .topbar .account-dropdown button {
+    color: var(--wiki-color-link);
+}
+
+.app-shell .topbar .account-dropdown button:hover:not(:disabled) {
+    background: var(--wiki-color-surface);
+    text-decoration: underline;
+}
+
+
+/* Search */
+
+.app-shell .search-field {
+    border-color: var(--wiki-color-input-border);
+    border-radius: 0;
+}
+
+.app-shell .search-field:focus-within {
+    border-color: var(--wiki-color-primary);
+    box-shadow: inset 0 0 0 1px var(--wiki-color-primary);
+}
+
+.app-shell .suggestions button {
+    color: var(--wiki-color-link);
+}
+
+.app-shell .suggestions button:hover:not(:disabled) {
+    background: var(--wiki-color-surface);
+    text-decoration: underline;
+}
+
+
+/* Keyboard accessibility */
+
+:focus-visible {
+    outline: 2px solid var(--wiki-color-primary);
+    outline-offset: 3px;
+}
+
+
+/* Homepage token compatibility */
+
+.app-shell.is-home {
+    --home-link-color: var(--wiki-color-link);
+    --home-text-color: var(--wiki-color-text);
+    --home-muted-color: var(--wiki-color-muted);
+    --home-border-color: var(--wiki-color-border);
+    --home-heading-font: var(--wiki-font-heading);
+    --home-body-font: var(--wiki-font-body);
+}
+
+
+/* Mobile */
+
+@media (max-width: 650px) {
+    :root {
+        --wiki-font-size-page: 28px;
+        --wiki-font-size-section: 21px;
+    }
+
+    .wiki-page {
+        padding: 24px 16px 32px;
+    }
+
+    .wiki-button,
+    button.wiki-link {
+        min-height: 44px;
+    }
+
+    .wiki-input {
+        min-height: 44px;
+        font-size: 16px;
+    }
+}
