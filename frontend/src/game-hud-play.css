@@ -1,0 +1,85 @@
+/* Wikipath — Shared in-game HUD */
+.wiki-game-hud {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 12px 32px;
+    flex-shrink: 0;
+    padding: 12px 32px 15px;
+    border-bottom: 1px solid var(--wiki-color-border, #c8ccd1);
+    color: var(--wiki-color-text, #202122);
+    background: var(--wiki-color-background, #fff);
+    font-family: var(--wiki-font-body, Arial, sans-serif);
+}
+.wiki-hud-route { min-width: 0; }
+.wiki-hud-origin {
+    margin: 0 0 5px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--wiki-color-muted, #54595d);
+    overflow-wrap: anywhere;
+}
+.wiki-hud-label {
+    display: block;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--wiki-color-muted, #54595d);
+}
+.wiki-game-hud .wiki-hud-target {
+    margin: 2px 0 0;
+    font-family: var(--wiki-font-heading, Georgia, serif);
+    font-size: 26px;
+    line-height: 1.2;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--wiki-color-link, #0645ad);
+    overflow-wrap: anywhere;
+}
+.wiki-game-timer, .wiki-hud-moves {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+.wiki-game-timer strong, .wiki-hud-moves strong {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+.wiki-game-timer strong { font-size: 34px; }
+.wiki-hud-moves strong { font-size: 26px; }
+.wiki-game-timer.is-urgent strong { color: var(--wiki-color-error, #b32424); }
+.wiki-game-time-track {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--wiki-color-hover, #eaecf0);
+    pointer-events: none;
+}
+.wiki-game-time-track > div {
+    height: 100%;
+    background: var(--wiki-color-primary, #0645ad);
+}
+.wiki-game-time-track.is-urgent > div { background: var(--wiki-color-error, #b32424); }
+.wiki-game-hud .wiki-hud-abandon { color: var(--wiki-color-muted, #54595d); }
+.wiki-hud-actions { justify-self: end; }
+/* Terminal state has no clock: keep metrics aligned on the right. */
+.wiki-game-hud:not(:has(.wiki-game-timer)) { grid-template-columns: minmax(0, 1fr) auto auto; }
+@media (max-width: 650px) {
+    .wiki-game-hud, .wiki-game-hud:not(:has(.wiki-game-timer)) {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        padding: 8px 12px 11px;
+        gap: 6px 12px;
+    }
+    .wiki-hud-route { grid-column: 1 / -1; }
+    .wiki-game-hud .wiki-hud-target { font-size: 21px; }
+    .wiki-hud-origin { font-size: 12px; margin-bottom: 2px; }
+    .wiki-game-timer { align-items: flex-start; }
+    .wiki-game-timer strong { font-size: 28px; }
+    .wiki-hud-moves strong { font-size: 22px; }
+    .wiki-hud-label { font-size: 11px; }
+    .wiki-hud-actions { grid-column: -2 / -1; }
+    .wiki-game-hud .wiki-hud-abandon { font-size: 12px; }
+}

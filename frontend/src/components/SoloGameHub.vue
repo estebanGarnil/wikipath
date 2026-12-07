@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GraphView from './GraphView.vue'
+import GameHUD from './games/GameHUD.vue'
 import ArticlePanel from './ArticlePanel.vue'
 import { api } from '../lib/api.js'
 import { eventId } from '../lib/pageVisits.js'
 import { branchGraph } from '../lib/branchGraph.js'
-import { clockLabel, durationLabel, moveBody, gamePaginationPath } from '../lib/gameState.js'
+import { durationLabel, moveBody, gamePaginationPath } from '../lib/gameState.js'
 
 const props = defineProps({ user: Object })
 const emit = defineEmits(['login', 'back', 'busy', 'working'])
@@ -388,13 +389,18 @@ onBeforeUnmount(() => {
         </main>
     </template>
     <template v-else>
-      <header class="game-status">
-        <div><span class="game-start">Depuis {{ state.game.rules_snapshot.start_page_title }}</span><strong>Objectif : {{ state.game.rules_snapshot.target_page_title }}</strong></div>
-        <span v-if="running" class="game-clock" :class="{'game-urgent':clock <= 30000}" role="timer" aria-label="Temps restant">{{ clockLabel(clock) }}</span>
-        <span>{{ state.participant.move_count }} liens suivis</span>
-        <button v-if="running" :disabled="operationBusy || !!pending" @click="abandonDialog.showModal()">Abandonner</button>
-        <button v-else :disabled="operationBusy || !!pending" @click="catalogue">Nouvelle partie</button>
-      </header>
+      <GameHUD
+        :start-title="state.game.rules_snapshot.start_page_title"
+        :target-title="state.game.rules_snapshot.target_page_title"
+        :remaining-ms="clock"
+        :duration-seconds="state.game.rules_snapshot.time_limit_seconds"
+        :move-count="state.participant.move_count"
+        :running="running"
+        :preparing="preparing"
+        :busy="operationBusy || !!pending"
+        @abandon="abandonDialog.showModal()"
+        @restart="catalogue"
+      />
       <div v-if="!running" class="game-result" role="status"><strong>{{ outcome }}</strong><span v-if="state.participant.status === 'succeeded'">{{ durationLabel(state.participant.elapsed_ms) }} · {{ state.participant.move_count }} liens suivis</span><button @click="resultBoard">Voir le classement</button></div>
       <p v-if="operationBusy" class="game-saving" role="status">Synchronisation de la partie…</p>
       <div

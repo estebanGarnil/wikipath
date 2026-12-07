@@ -102,6 +102,19 @@ const busy = ref(false), graphError = ref(''), direction = ref('out'), progress 
 const user = ref(null), sessionReady = ref(false), accountError = ref(''), authBusy = ref(false)
 const authDialog = ref(null), authMode = ref('login'), username = ref(''), password = ref(''), confirmation = ref(''), authError = ref('')
 const screen = ref('graph'), explorationId = ref(null), visitPosition = ref(0)
+const gameHub = ref(null)
+const gameMode = ref(null)
+const gameWorking = ref(false)
+const gameHeaderLabel = computed(() => ({ solo: 'Contre-la-montre', duel: 'Duel' })[gameMode.value] || 'Jeux')
+const gameNavigationLocked = computed(() => screen.value === 'games' && gameWorking.value)
+function returnToGameMenu() {
+  if (gameNavigationLocked.value) return
+  closeSearch(); accountMenuOpen.value = false
+  gameHub.value?.menu()
+}
+watch(screen, value => {
+  if (value !== 'games') { gameMode.value = null; gameWorking.value = false }
+})
 const saving = ref(false), saveError = ref(''), pendingVisit = ref(null)
 const journeys = ref([]), journeysNext = ref(null), historyBusy = ref(false), historyError = ref('')
 const detail = ref(null), visits = ref([]), visitsNext = ref(null)
@@ -131,18 +144,21 @@ async function flushPageVisits() {
 }
 watch(() => user.value?.id, () => { pageVisitQueue.value = []; pageVisitError.value = '' })
 function showGames() {
+  if (gameNavigationLocked.value) return
   if (blocked.value || pendingVisit.value) return
   closeSearch(); accountMenuOpen.value = false
   graphController?.abort(); ++graphVersion; busy.value = false
   screen.value = 'games'
 }
 function showStatistics() {
+  if (gameNavigationLocked.value) return
   if (blocked.value || pendingVisit.value) return
   closeSearch(); accountMenuOpen.value = false
   graphController?.abort(); ++graphVersion; busy.value = false
   screen.value = 'statistics'
 }
 function leaveStatistics() {
+  if (gameNavigationLocked.value) return
   screen.value = 'graph'
   nextTick(loadWindow)
 }
@@ -174,6 +190,7 @@ async function submitAuth() {
   finally { authBusy.value = false }
 }
 async function signOut() {
+  if (gameNavigationLocked.value) return
   if (blocked.value || pendingVisit.value) return
   authBusy.value = true; accountError.value = ''
   try {
@@ -184,6 +201,7 @@ async function signOut() {
   finally { authBusy.value = false }
 }
 function goHome() {
+  if (gameNavigationLocked.value) return
   if (saving.value || authBusy.value) return
   if (pendingVisit.value) {
     saveError.value = 'Une visite reste à enregistrer. Réessayez son enregistrement ou reprenez le parcours depuis l’historique avant de revenir à l’accueil.'
@@ -329,6 +347,7 @@ function followArticle(data) {
   selectPage(page)
 }
 async function showHistory() {
+  if (gameNavigationLocked.value) return
   if (!user.value || blocked.value) return
   screen.value = 'history'; detail.value = null; visits.value = []; journeys.value = []; journeysNext.value = null
   const version = ++historyVersion; historyBusy.value = true; historyError.value = ''
@@ -405,8 +424,8 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 <template>
   <LegalPage v-if="legalPage" :page="legalPage" />
   <main v-else class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
-    <header class="topbar" :class="{'search-expanded': searchExpanded}">
-      <a class="wordmark" href="/" @click.prevent="goHome">Wikipath</a>
+    <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': screen === 'games'}">
+      <a class="wordmark" href="/" :aria-disabled="gameNavigationLocked || undefined" @click.prevent="goHome">Wikipath</a>
       <div v-if="!home && screen !== 'games'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
         <button class="mobile-search-trigger" type="button" aria-label="Rechercher un article" @click="openSearch('header'); nextTick(() => headerInput?.focus())"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <label class="sr-only" for="search">Rechercher une page Wikipédia</label>
@@ -416,17 +435,18 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
           <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">↗</span></button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
         </div>
       </div>
-      <span v-if="screen === 'games'" class="game-header-label">Jeux</span>
+      <span v-if="screen === 'games'" class="game-header-label" :title="gameHeaderLabel">{{ gameHeaderLabel }}</span>
+      <button v-if="screen === 'games' && gameMode" type="button" class="wiki-link game-header-menu" :disabled="gameNavigationLocked || blocked" @click="returnToGameMenu">Modes de jeu</button>
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
         <template v-if="user">
           <button ref="accountToggle" class="account-toggle" :aria-label="'Compte de ' + user.username" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
             <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span><span v-if="!home" aria-hidden="true">⌄</span>
           </button>
           <div v-if="accountMenuOpen" id="account-dropdown" class="account-dropdown">
-            <button :disabled="blocked || !!pendingVisit" @click="showGames">Jouer</button>
-            <button :disabled="blocked" @click="closeAccountMenu(); showHistory()">Historique</button>
-            <button :disabled="blocked || !!pendingVisit" @click="showStatistics">Statistiques</button>
-            <button :disabled="blocked || !!pendingVisit" @click="closeAccountMenu(); signOut()">Se déconnecter</button>
+            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showGames">Jouer</button>
+            <button :disabled="blocked || gameNavigationLocked" @click="closeAccountMenu(); showHistory()">Historique</button>
+            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showStatistics">Statistiques</button>
+            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="closeAccountMenu(); signOut()">Se déconnecter</button>
           </div>
         </template>
         <button v-else :disabled="!sessionReady || authBusy" @click="openAuth">{{ sessionReady ? 'Se connecter' : 'Connexion…' }}</button>
@@ -437,7 +457,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
     <div v-if="pageVisitError" class="app-notice" role="alert">{{ pageVisitError }} <button :disabled="pageVisitSending" @click="flushPageVisits">Réessayer le comptage</button></div>
     <div v-if="saving" class="app-notice" role="status">Enregistrement / chargement du parcours…</div>
 
-    <GameHub v-if="screen === 'games'" :key="user?.id ?? 'anonymous'" :user="user" @login="openAuth" @back="leaveStatistics" />
+    <GameHub v-if="screen === 'games'" ref="gameHub" :key="user?.id ?? 'anonymous'" :user="user" @mode-change="gameMode = $event" @working="gameWorking = $event" @login="openAuth" @back="leaveStatistics" />
 
     <PageStatistics v-if="screen === 'statistics'" :user="user" :has-selection="!!selected" @back="leaveStatistics" @login="openAuth" />
 
@@ -571,3 +591,55 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 
 <style src="./mobile.css"></style>
 
+
+<style scoped>
+.app-shell .topbar.is-game-header .wordmark {
+  min-width: 0;
+  flex-shrink: 0;
+}
+.app-shell .topbar.is-game-header .game-header-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 20px;
+  border-left: 1px solid var(--wiki-color-border, #c8ccd1);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-shell .topbar.is-game-header .game-header-menu {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  white-space: nowrap;
+}
+.app-shell .topbar.is-game-header .account-actions {
+  margin-left: 0;
+  flex-shrink: 0;
+}
+.app-shell .topbar.is-game-header .wordmark[aria-disabled="true"] {
+  cursor: default;
+  opacity: .6;
+}
+@media (max-width: 650px) {
+  .app-shell .topbar.is-game-header { gap: 8px; }
+  .app-shell .topbar.is-game-header .game-header-label {
+    padding-left: 8px;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .app-shell .topbar.is-game-header .game-header-menu {
+    font-size: 12px;
+    white-space: normal;
+    text-align: center;
+    max-width: 58px;
+  }
+}
+@media (max-width: 360px) {
+  .app-shell .topbar.is-game-header { gap: 5px; }
+  .app-shell .topbar.is-game-header .game-header-label { padding-left: 5px; font-size: 11px; }
+  .app-shell .topbar.is-game-header .game-header-menu { font-size: 11px; max-width: 48px; }
+}
+</style>
