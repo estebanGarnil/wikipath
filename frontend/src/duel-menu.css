@@ -1,0 +1,45 @@
+/* Wikipath — Duel setup and private lobby */
+.wiki-duel-menu {
+    flex: 1 0 auto;
+    min-height: 0;
+    width: 100%;
+    margin: 0;
+    padding: 48px max(32px, calc((100% - var(--wiki-content-width, 1024px) + 64px) / 2));
+    box-sizing: border-box;
+}
+.wiki-duel-heading { margin-bottom: 32px; }
+.wiki-duel-heading h1 { margin-bottom: 12px; }
+.wiki-duel-heading p { max-width: 760px; margin: 0 0 12px; }
+.wiki-duel-setup {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+    margin-top: 32px;
+}
+.wiki-duel-setup form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+.wiki-duel-setup h2 { width: 100%; margin-bottom: 0; }
+.wiki-duel-setup p { margin: 0; }
+.wiki-duel-setup label { font-size: 13px; color: var(--wiki-color-muted, #54595d); }
+.wiki-duel-setup input { width: 100%; max-width: 320px; text-transform: uppercase; letter-spacing: 1px; box-sizing: border-box; }
+.wiki-duel-setup button { margin-top: auto; }
+.wiki-duel-rules { margin-top: 48px; }
+.wiki-duel-rules ol { padding-left: 24px; font-size: 15px; line-height: 1.8; }
+.wiki-duel-lobby { flex: 1 0 auto; }
+.wiki-duel-lobby .duel-invite { margin-top: 24px; border-bottom-color: var(--wiki-color-border, #c8ccd1); }
+.wiki-duel-players-title { margin-top: 32px; }
+.wiki-duel-lobby .duel-players { margin: 0; }
+.wiki-duel-lobby .duel-players li > .wiki-duel-ready { color: #26734d; }
+.wiki-duel-lobby .duel-actions { align-items: center; }
+@media (max-width: 650px) {
+    .wiki-duel-menu { padding: 24px 16px 32px; }
+    .wiki-duel-setup { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 24px; }
+    .wiki-duel-heading { margin-bottom: 24px; }
+    .wiki-duel-rules { margin-top: 32px; }
+    .wiki-duel-lobby .duel-actions { gap: 16px; }
+}
