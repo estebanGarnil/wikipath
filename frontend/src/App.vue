@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GameHub from './components/GameHub.vue'
+import AccountLayout from './components/accounts/AccountLayout.vue'
+import AccountOverview from './components/accounts/AccountOverview.vue'
 import HistoryPage from './components/HistoryPage.vue'
 import HomePage from './components/HomePage.vue'
 import LegalPage from './components/LegalPage.vue'
@@ -142,6 +144,8 @@ const email = ref('')
 const termsAccepted = ref(false)
 const authNotice = ref('')
 const screen = ref('graph'), explorationId = ref(null), visitPosition = ref(0)
+const accountSection = ref('overview')
+const accountOrigin = ref('graph')
 const gameHub = ref(null)
 const gameMode = ref(null)
 const gameWorking = ref(false)
@@ -184,6 +188,73 @@ async function flushPageVisits() {
   } finally { pageVisitSending.value = false }
 }
 watch(() => user.value?.id, () => { pageVisitQueue.value = []; pageVisitError.value = '' })
+function showAccount(section = 'overview') {
+  if (
+    gameNavigationLocked.value ||
+    blocked.value ||
+    pendingVisit.value ||
+    !user.value
+  ) return
+
+  if (screen.value !== 'account' && screen.value !== 'history') {
+    accountOrigin.value = screen.value
+  }
+
+  closeSearch()
+  accountMenuOpen.value = false
+
+  graphController?.abort()
+  ++graphVersion
+  busy.value = false
+
+  navigateAccount(section)
+}
+
+function navigateAccount(section) {
+  if (blocked.value || pendingVisit.value || !user.value) return
+
+  if (!['overview', 'explorations', 'games', 'statistics', 'settings'].includes(section)) {
+    return
+  }
+
+  closeSearch()
+  accountMenuOpen.value = false
+
+  ++historyVersion
+  historyBusy.value = false
+
+  accountSection.value = section
+  screen.value = 'account'
+
+  if (section === 'explorations') {
+    void showHistory(true)
+  }
+}
+
+function leaveAccount() {
+  if (blocked.value || pendingVisit.value) return
+
+  ++historyVersion
+  historyBusy.value = false
+
+  accountSection.value = 'overview'
+
+  screen.value = accountOrigin.value === 'statistics'
+    ? 'statistics'
+    : 'graph'
+
+  if (screen.value === 'graph') {
+    nextTick(loadWindow)
+  }
+}
+
+async function openAccountExploration(item) {
+  if (blocked.value || pendingVisit.value) return
+
+  navigateAccount('explorations')
+  await openJourney(item)
+}
+
 function showGames() {
   if (gameNavigationLocked.value) return
   if (blocked.value || pendingVisit.value) return
@@ -476,12 +547,12 @@ function followArticle(data) {
   if (edge.source !== data.source_id || edge.target !== page.page_id || edge.type !== 'LINKS_TO') return
   selectPage(page)
 }
-async function showHistory() {
+async function showHistory(inAccount = false) {
   if (gameNavigationLocked.value) return
   if (!user.value || blocked.value) return
   closeSearch(); accountMenuOpen.value = false
   graphController?.abort(); ++graphVersion; busy.value = false
-  screen.value = 'history'; detail.value = null; visits.value = []; journeys.value = []; journeysNext.value = null
+  screen.value = inAccount === true ? 'account' : 'history'; detail.value = null; visits.value = []; journeys.value = []; journeysNext.value = null
   const version = ++historyVersion; historyBusy.value = true; historyError.value = ''
   try { const data = await api('/api/explorations/'); if (version === historyVersion) {journeys.value = data.results; journeysNext.value = paginationPath(data.next)} }
   catch (error) { if (version === historyVersion) historyError.value = error.message }
@@ -572,7 +643,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
     :page="legalPage"
   />
   <main v-else class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
-    <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': ['games', 'history', 'statistics'].includes(screen)}">
+    <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': ['games', 'history', 'statistics', 'account'].includes(screen)}">
       <a class="wordmark" href="/" :aria-disabled="gameNavigationLocked || undefined" @click.prevent="goHome">Wikipath</a>
       <div v-if="!home && screen === 'graph'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
         <button class="mobile-search-trigger" type="button" aria-label="Rechercher un article" @click="openSearch('header'); nextTick(() => headerInput?.focus())"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -583,6 +654,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
           <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">↗</span></button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
         </div>
       </div>
+      <span v-if="screen === 'account'" class="game-header-label">Mon espace</span>
       <span v-if="screen === 'history'" class="game-header-label">Historique</span>
       <span v-if="screen === 'statistics'" class="game-header-label">Statistiques</span>
       <span v-if="screen === 'games'" class="game-header-label" :title="gameHeaderLabel">{{ gameHeaderLabel }}</span>
@@ -593,9 +665,10 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span>
           </button>
           <div v-if="accountMenuOpen" id="account-dropdown" class="account-dropdown">
+            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showAccount()">Mon espace personnel</button>
             <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showGames">Jouer</button>
-            <button :disabled="blocked || gameNavigationLocked" @click="closeAccountMenu(); showHistory()">Historique</button>
-            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showStatistics">Statistiques</button>
+            <button :disabled="blocked || gameNavigationLocked" @click="closeAccountMenu(); pendingVisit ? showHistory() : showAccount('explorations')">Mes explorations</button>
+            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showAccount('statistics')">Mes statistiques</button>
             <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="closeAccountMenu(); signOut()">Se déconnecter</button>
           </div>
         </template>
@@ -606,6 +679,119 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
     <div v-if="saveError" class="app-notice" role="alert">{{ saveError }} <template v-if="pendingVisit"><button :disabled="saving" @click="retryVisit">Réessayer l’enregistrement</button><button :disabled="saving" @click="showHistory">Ouvrir l’historique pour reprendre</button><button :disabled="saving" @click="openAuth">Se reconnecter</button></template></div>
     <div v-if="pageVisitError" class="app-notice" role="alert">{{ pageVisitError }} <button :disabled="pageVisitSending" @click="flushPageVisits">Réessayer le comptage</button></div>
     <div v-if="saving" class="app-notice" role="status">Enregistrement / chargement du parcours…</div>
+
+    <AccountLayout
+      v-if="screen === 'account' && user"
+      :active="accountSection"
+      :blocked="blocked || !!pendingVisit"
+      @navigate="navigateAccount"
+      @back="leaveAccount"
+    >
+      <AccountOverview
+        v-if="accountSection === 'overview'"
+        :key="user.id"
+        :user="user"
+        :blocked="blocked || !!pendingVisit"
+        @navigate="navigateAccount"
+        @open-exploration="openAccountExploration"
+        @home="goHome"
+        @play="showGames"
+      />
+
+      <HistoryPage
+        v-else-if="accountSection === 'explorations'"
+        :journeys="journeys"
+        :detail="detail"
+        :visits="visits"
+        :has-more-journeys="!!journeysNext"
+        :has-more-visits="!!visitsNext"
+        :busy="historyBusy"
+        :blocked="blocked"
+        :error="historyError"
+        :has-selection="!!selected"
+        :embedded="true"
+        @back="navigateAccount('overview')"
+        @list="showHistory(true)"
+        @open="openJourney"
+        @more-journeys="moreJourneys"
+        @more-visits="moreVisits"
+        @resume="resume(detail, $event)"
+      />
+
+      <PageStatistics
+        v-else-if="accountSection === 'statistics'"
+        :user="user"
+        :personal-only="true"
+        @back="navigateAccount('overview')"
+        @login="openAuth"
+      />
+
+      <section
+        v-else-if="accountSection === 'games'"
+        class="account-standard-page"
+      >
+        <header class="account-page-heading">
+          <h1 class="wiki-page-title">Mes parties</h1>
+          <p class="wiki-description">
+            Retrouvez les défis auxquels vous avez participé.
+          </p>
+        </header>
+
+        <div class="account-unavailable">
+          <p class="wiki-muted">
+            L’historique des parties sera disponible
+            prochainement.
+          </p>
+
+          <button
+            class="wiki-button wiki-button--primary"
+            type="button"
+            :disabled="blocked"
+            @click="showGames"
+          >
+            Accéder aux jeux
+          </button>
+        </div>
+      </section>
+
+      <section
+        v-else-if="accountSection === 'settings'"
+        class="account-standard-page"
+      >
+        <header class="account-page-heading">
+          <h1 class="wiki-page-title">Paramètres</h1>
+          <p class="wiki-description">
+            Gérez votre compte Wikipath.
+          </p>
+        </header>
+
+        <section class="account-section">
+          <h2 class="wiki-section-title">
+            Informations du compte
+          </h2>
+
+          <p>Pseudonyme : {{ user.username }}</p>
+
+          <p class="wiki-muted">
+            Les paramètres du compte seront
+            complétés prochainement.
+          </p>
+        </section>
+
+        <section class="account-section">
+          <h2 class="wiki-section-title">Session</h2>
+
+          <button
+            type="button"
+            class="wiki-button"
+            :disabled="blocked"
+            @click="signOut"
+          >
+            Se déconnecter
+          </button>
+        </section>
+      </section>
+    </AccountLayout>
 
     <GameHub v-if="screen === 'games'" ref="gameHub" :key="user?.id ?? 'anonymous'" :user="user" @mode-change="gameMode = $event" @working="gameWorking = $event" @login="openAuth" @back="leaveStatistics" />
 

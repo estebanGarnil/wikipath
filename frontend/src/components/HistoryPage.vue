@@ -12,6 +12,7 @@ const props = defineProps({
   blocked: Boolean,
   error: { type: String, default: '' },
   hasSelection: Boolean,
+  embedded: Boolean,
 })
 const emit = defineEmits(['back', 'list', 'open', 'more-journeys', 'more-visits', 'resume'])
 const scroll = ref(null)
@@ -44,13 +45,13 @@ watch(() => props.detail?.id, async () => {
   <section ref="scroll" class="wiki-history-scroll" aria-labelledby="wiki-history-title">
     <div class="wiki-history-content">
       <nav class="wiki-history-navigation" aria-label="Navigation de l’historique">
-        <button class="wiki-link" type="button" :disabled="blocked" @click="emit('back')">
+        <button v-if="!embedded" class="wiki-link" type="button" :disabled="blocked" @click="emit('back')">
           {{ hasSelection ? 'Retour à l’exploration' : 'Retour à l’accueil' }}
         </button>
         <button v-if="detail" class="wiki-link" type="button" :disabled="blocked || busy" @click="emit('list')">Toutes les explorations</button>
       </nav>
 
-      <h1 id="wiki-history-title" ref="heading" tabindex="-1" class="wiki-page-title">{{ detail ? detail.start_page_title : 'Historique des explorations' }}</h1>
+      <h1 id="wiki-history-title" ref="heading" tabindex="-1" class="wiki-page-title">{{ detail ? detail.start_page_title : (embedded ? 'Mes explorations' : 'Historique des explorations') }}</h1>
       <div v-if="error" class="wiki-history-error" role="alert">
         <p>{{ error }}</p>
         <button class="wiki-link" type="button" :disabled="busy || blocked" @click="emit('list')">Recharger l’historique</button>

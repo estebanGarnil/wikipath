@@ -1,0 +1,497 @@
+
+/* Wikipath — Espace personnel */
+
+.account-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+
+  width: 100%;
+  max-width: 1440px;
+
+  margin: 0 auto;
+  padding: 32px 32px 0;
+
+  color: var(--wiki-color-text, #202122);
+  background: var(--wiki-color-background, #fff);
+}
+
+/* Navigation latérale */
+
+.account-sidebar {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  padding: 8px 24px 24px 0;
+  border-right: 1px solid
+    var(--wiki-color-border, #c8ccd1);
+
+  overflow-y: auto;
+}
+
+.account-sidebar-heading {
+  margin-bottom: 20px;
+
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wiki-color-text, #202122);
+}
+
+.account-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.account-nav-item {
+  display: block;
+
+  width: 100%;
+  min-height: 42px;
+
+  padding: 11px 12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+
+  color: var(--wiki-color-link, #0645ad);
+  background: transparent;
+
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.account-nav-item:hover:not(:disabled) {
+  background: #f8f9fa;
+  text-decoration: underline;
+}
+
+.account-nav-item.is-active {
+  border-left-color: var(
+    --wiki-color-link,
+    #0645ad
+  );
+
+  background: #eaecf0;
+  font-weight: 600;
+}
+
+.account-nav-item.is-separated {
+  margin-top: 20px;
+}
+
+.account-sidebar-footer {
+  margin-top: auto;
+  padding-top: 32px;
+}
+
+.account-sidebar-footer .wiki-link {
+  font-size: 13px;
+}
+
+/* Contenu de l'espace personnel */
+
+.account-page-content {
+  display: flex;
+  flex-direction: column;
+
+  min-height: 0;
+  min-width: 0;
+
+  overflow: hidden;
+}
+
+.account-standard-page {
+  flex: 1;
+  min-height: 0;
+
+  width: 100%;
+  overflow-y: auto;
+
+  padding: 8px 48px 56px;
+
+  scrollbar-gutter: stable;
+}
+
+.account-page-heading {
+  margin-bottom: 36px;
+}
+
+.account-page-heading .wiki-page-title {
+  margin: 0 0 20px;
+  padding-bottom: 12px;
+
+  border-bottom: 1px solid
+    var(--wiki-color-border, #c8ccd1);
+}
+
+.account-welcome {
+  margin: 0 0 8px;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.account-page-heading .wiki-description {
+  margin: 0;
+}
+
+/* Sections */
+
+.account-section {
+  margin-top: 36px;
+}
+
+.account-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+
+  gap: 16px;
+  margin-bottom: 16px;
+
+  border-bottom: 1px solid
+    var(--wiki-color-border, #c8ccd1);
+}
+
+.account-section-heading .wiki-section-title {
+  flex: 1;
+
+  margin: 0;
+  padding-bottom: 10px;
+  border: 0;
+}
+
+.account-section-heading > .wiki-link {
+  flex-shrink: 0;
+  font-size: 13px;
+}
+
+/* Indicateurs */
+
+.account-metrics {
+  display: grid;
+  grid-template-columns: repeat(
+    4,
+    minmax(0, 1fr)
+  );
+  gap: 16px;
+}
+
+.account-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  min-width: 0;
+  min-height: 118px;
+
+  padding: 20px 16px;
+
+  border: 1px solid
+    var(--wiki-color-border, #c8ccd1);
+  border-radius: 0;
+
+  background: #fff;
+  text-align: left;
+}
+
+.account-metric:hover:not(:disabled) {
+  border-color: var(--wiki-color-link, #0645ad);
+  background: #f8f9fa;
+}
+
+.account-metric-value {
+  display: block;
+
+  margin-bottom: 10px;
+
+  font: 400 clamp(26px, 3vw, 36px)/1.2
+    var(--wiki-font-heading, Georgia, serif);
+
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.account-metric-label {
+  display: block;
+
+  font-size: 13px;
+  line-height: 1.5;
+
+  color: var(--wiki-color-muted, #54595d);
+}
+
+.account-metrics-note {
+  margin: 12px 0 0;
+}
+
+/* Dernières explorations */
+
+.account-recent-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.account-recent-list li {
+  border-bottom: 1px solid #eaecf0;
+}
+
+.account-recent-list li > button {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    110px
+    auto;
+
+  align-items: center;
+  gap: 16px;
+
+  width: 100%;
+  min-height: 54px;
+
+  border: 0;
+  border-radius: 0;
+  padding: 12px 0;
+
+  background: transparent;
+  text-align: left;
+}
+
+.account-recent-list li > button:hover:not(:disabled) {
+  background: #f8f9fa;
+}
+
+.account-recent-title {
+  color: var(--wiki-color-link, #0645ad);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.account-recent-list button:hover
+.account-recent-title {
+  text-decoration: underline;
+}
+
+.account-recent-list time {
+  color: var(--wiki-color-muted, #54595d);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.account-recent-action {
+  color: var(--wiki-color-link, #0645ad);
+  font-size: 13px;
+}
+
+/* Raccourcis */
+
+.account-discover-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    2,
+    minmax(0, 1fr)
+  );
+  gap: 32px;
+}
+
+.account-discover-item {
+  padding: 4px 0 16px;
+}
+
+.account-discover-item h3 {
+  margin: 0 0 12px;
+
+  font: 400 21px/1.4
+    var(--wiki-font-heading, Georgia, serif);
+}
+
+.account-discover-item p {
+  margin: 0 0 16px;
+
+  font-size: 14px;
+  line-height: 1.65;
+
+  color: var(--wiki-color-muted, #54595d);
+}
+
+/* États vides et erreurs */
+
+.account-empty {
+  padding: 16px 0 24px;
+}
+
+.account-page-error {
+  color: var(--wiki-color-error, #b32424);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.account-unavailable {
+  max-width: 680px;
+}
+
+/* Composants existants intégrés à l'espace */
+
+.account-layout .wiki-history-content,
+.account-layout .dashboard-content {
+  width: 100%;
+  max-width: none;
+
+  padding: 8px 48px 56px;
+  margin: 0;
+}
+
+/* Écrans intermédiaires */
+
+@media (max-width: 1100px) {
+  .account-metrics {
+    grid-template-columns: repeat(
+      2,
+      minmax(0, 1fr)
+    );
+  }
+
+  .account-standard-page,
+  .account-layout .wiki-history-content,
+  .account-layout .dashboard-content {
+    padding-right: 32px;
+    padding-left: 32px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 760px) {
+  .account-layout {
+    display: flex;
+    flex-direction: column;
+
+    padding: 16px 0 0;
+  }
+
+  .account-sidebar {
+    flex-shrink: 0;
+
+    width: 100%;
+    padding: 0;
+
+    border-right: 0;
+    border-bottom: 1px solid
+      var(--wiki-color-border, #c8ccd1);
+
+    overflow: hidden;
+  }
+
+  .account-sidebar-heading,
+  .account-sidebar-footer {
+    display: none;
+  }
+
+  .account-navigation {
+    display: flex;
+    flex-direction: row;
+
+    gap: 20px;
+    padding: 0 16px;
+
+    overflow-x: auto;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+
+  .account-nav-item {
+    flex: 0 0 auto;
+
+    width: auto;
+    min-height: 44px;
+
+    padding: 10px 0;
+
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .account-nav-item.is-active {
+    background: transparent;
+
+    border-bottom-color: var(
+      --wiki-color-link,
+      #0645ad
+    );
+  }
+
+  .account-nav-item.is-separated {
+    margin-top: 0;
+  }
+
+  .account-page-content {
+    flex: 1;
+  }
+
+  .account-standard-page,
+  .account-layout .wiki-history-content,
+  .account-layout .dashboard-content {
+    padding: 24px 16px 40px;
+  }
+
+  .account-page-heading {
+    margin-bottom: 28px;
+  }
+
+  .account-section {
+    margin-top: 28px;
+  }
+
+  .account-metrics {
+    gap: 12px;
+  }
+
+  .account-metric {
+    min-height: 104px;
+    padding: 16px 12px;
+  }
+
+  .account-recent-list li > button {
+    grid-template-columns:
+      minmax(0, 1fr)
+      auto;
+
+    gap: 10px;
+  }
+
+  .account-recent-action {
+    display: none;
+  }
+
+  .account-discover-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .account-section-heading {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .account-metric-value {
+    font-size: 25px;
+  }
+
+  .account-metric-label {
+    font-size: 12px;
+  }
+}

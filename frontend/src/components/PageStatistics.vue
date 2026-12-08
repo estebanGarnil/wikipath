@@ -2,9 +2,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api, paginationPath } from '../lib/api.js'
 import ActivityChart from './statistics/ActivityChart.vue'
-const props = defineProps({user:Object,hasSelection:Boolean})
+const props = defineProps({user:Object,hasSelection:Boolean,personalOnly:Boolean})
 const emit = defineEmits(['back','login'])
-const scope=ref('all'), dashboard=ref(null), rows=ref([]), busy=ref(false), rankBusy=ref(false), error=ref(''), rankError=ref('')
+const scope=ref(props.personalOnly ? 'me' : 'all'), dashboard=ref(null), rows=ref([]), busy=ref(false), rankBusy=ref(false), error=ref(''), rankError=ref('')
 const next=ref(null), previous=ref(null), page=ref(1), count=ref(0)
 let controller, rankController, version=0, rankVersion=0
 const number = n => n==null ? '—' : n.toLocaleString('fr-FR')
@@ -45,13 +45,13 @@ onBeforeUnmount(()=>{++version;++rankVersion;controller?.abort();rankController?
 <template>
   <section class="wiki-dashboard" aria-labelledby="dashboard-title">
     <div class="dashboard-content">
-      <button class="wiki-link" @click="emit('back')">{{ hasSelection?'Retour à l’exploration':'Retour à l’accueil' }}</button>
+      <button v-if="!personalOnly" class="wiki-link" @click="emit('back')">{{ hasSelection?'Retour à l’exploration':'Retour à l’accueil' }}</button>
       <header class="dashboard-heading">
-        <h1 id="dashboard-title" class="wiki-page-title">Statistiques de Wikipath</h1>
-        <p class="wiki-description">Découvrez la richesse du graphe encyclopédique et l’activité de ses explorateurs.</p>
+        <h1 id="dashboard-title" class="wiki-page-title">{{ personalOnly ? 'Mes statistiques' : 'Statistiques de Wikipath' }}</h1>
+        <p class="wiki-description">{{ personalOnly ? 'Consultez vos indicateurs et votre activité sur Wikipath.' : 'Découvrez la richesse du graphe encyclopédique et l’activité de ses explorateurs.' }}</p>
       </header>
       <div class="dashboard-toolbar">
-        <div class="dashboard-tabs" aria-label="Périmètre des statistiques">
+        <div v-if="!personalOnly" class="dashboard-tabs" aria-label="Périmètre des statistiques">
           <button :aria-pressed="scope==='all'" @click="scope='all'">Vue d’ensemble</button>
           <button :aria-pressed="scope==='me'" @click="scope='me'">Mes statistiques</button>
         </div>
