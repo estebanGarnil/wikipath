@@ -427,9 +427,9 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 <template>
   <LegalPage v-if="legalPage" :page="legalPage" />
   <main v-else class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
-    <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': screen === 'games' || screen === 'history'}">
+    <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': ['games', 'history', 'statistics'].includes(screen)}">
       <a class="wordmark" href="/" :aria-disabled="gameNavigationLocked || undefined" @click.prevent="goHome">Wikipath</a>
-      <div v-if="!home && screen !== 'games' && screen !== 'history'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
+      <div v-if="!home && screen === 'graph'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
         <button class="mobile-search-trigger" type="button" aria-label="Rechercher un article" @click="openSearch('header'); nextTick(() => headerInput?.focus())"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <label class="sr-only" for="search">Rechercher une page Wikipédia</label>
         <div class="search-field" @click="openSearch('header'); headerInput?.focus()"><span aria-hidden="true">⌕</span><input ref="headerInput" id="search" @click="openSearch('header')" v-model="query" type="search" autocomplete="off" placeholder="Rechercher une page Wikipédia…" /></div>
@@ -439,6 +439,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
         </div>
       </div>
       <span v-if="screen === 'history'" class="game-header-label">Historique</span>
+      <span v-if="screen === 'statistics'" class="game-header-label">Statistiques</span>
       <span v-if="screen === 'games'" class="game-header-label" :title="gameHeaderLabel">{{ gameHeaderLabel }}</span>
       <button v-if="screen === 'games' && gameMode" type="button" class="wiki-link game-header-menu" :disabled="gameNavigationLocked || blocked" @click="returnToGameMenu">Modes de jeu</button>
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
