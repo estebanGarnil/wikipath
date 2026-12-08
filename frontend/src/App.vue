@@ -5,9 +5,28 @@ import HistoryPage from './components/HistoryPage.vue'
 import HomePage from './components/HomePage.vue'
 import LegalPage from './components/LegalPage.vue'
 import './legal.css'
+import EmailVerification from './components/EmailVerification.vue'
 const legalRoutes = {'#/mentions-legales':'mentions','#/conditions-utilisation':'conditions','#/confidentialite':'confidentialite'}
 const legalPage = ref(legalRoutes[location.hash] || null)
-function syncLegalRoute() { legalPage.value = legalRoutes[location.hash] || null; if (!legalPage.value) document.title = 'Wikipath' }
+function syncLegalRoute() {
+  legalPage.value = legalRoutes[location.hash] || null
+  verificationRoute.value = readVerificationRoute()
+
+  if (verificationRoute.value.active) {
+    document.title = 'Vérification du compte — Wikipath'
+  } else if (!legalPage.value) {
+    document.title = 'Wikipath'
+  }
+}
+function readVerificationRoute() {
+  const [route, query = ''] = location.hash.split('?')
+
+  return {
+    active: route === '#/verification-email',
+    token: new URLSearchParams(query).get('token') || '',
+  }
+}
+const verificationRoute = ref(readVerificationRoute())
 import PageStatistics from './components/PageStatistics.vue'
 import { pageVisitEvent } from './lib/pageVisits.js'
 import GraphView from './components/GraphView.vue'
@@ -102,6 +121,9 @@ function chooseTreeVisit(visit) {
 const busy = ref(false), graphError = ref(''), direction = ref('out'), progress = ref({}), graph = ref(null)
 const user = ref(null), sessionReady = ref(false), accountError = ref(''), authBusy = ref(false)
 const authDialog = ref(null), authMode = ref('login'), username = ref(''), password = ref(''), confirmation = ref(''), authError = ref('')
+const email = ref('')
+const termsAccepted = ref(false)
+const authNotice = ref('')
 const screen = ref('graph'), explorationId = ref(null), visitPosition = ref(0)
 const gameHub = ref(null)
 const gameMode = ref(null)
@@ -110,7 +132,8 @@ const gameHeaderLabel = computed(() => ({ solo: 'Contre-la-montre', duel: 'Duel'
 const gameNavigationLocked = computed(() => screen.value === 'games' && gameWorking.value)
 function returnToGameMenu() {
   if (gameNavigationLocked.value) return
-  closeSearch(); accountMenuOpen.value = false
+  closeSearch()
+  accountMenuOpen.value = false
   gameHub.value?.menu()
 }
 watch(screen, value => {
@@ -172,23 +195,85 @@ async function loadSession() {
 }
 function openAuth() {
   if (saving.value) return
-  authError.value = ''; password.value = ''; confirmation.value = ''; authMode.value = 'login'
+
+  authError.value = ''
+  authNotice.value = ''
+  password.value = ''
+  confirmation.value = ''
+  email.value = ''
+  termsAccepted.value = false
+  authMode.value = 'login'
+
   authDialog.value.showModal()
 }
 function closeAuth() { if (!authBusy.value) { authDialog.value.close(); password.value = ''; confirmation.value = '' } }
 async function submitAuth() {
   if (authBusy.value) return
-  authBusy.value = true; authError.value = ''
+
+  authBusy.value = true
+  authError.value = ''
+  authNotice.value = ''
+
   try {
     if (authMode.value === 'register') {
-      await api('/api/auth/register/', { method:'POST', body:{username:username.value, password:password.value, password_confirm:confirmation.value} })
-      authMode.value = 'login'; confirmation.value = ''
+      const data = await api('/api/auth/register/', {
+        method: 'POST',
+        body: {
+          username: username.value,
+          email: email.value,
+          password: password.value,
+          password_confirm: confirmation.value,
+          terms_accepted: termsAccepted.value,
+        },
+      })
+
+      password.value = ''
+      confirmation.value = ''
+      authNotice.value = data.detail
+      authMode.value = 'pending'
+
+      return
     }
-    const data = await api('/api/auth/login/', {method:'POST', body:{username:username.value, password:password.value}})
-    user.value = data.user; sessionReady.value = true; accountError.value = ''; password.value = ''; authDialog.value.close()
-    // Une exploration commencée anonymement reste locale. La prochaine recherche sera sauvegardée.
-  } catch (error) { authError.value = error.message }
-  finally { authBusy.value = false }
+
+    if (authMode.value === 'pending') {
+      const data = await api('/api/auth/resend-verification/', {
+        method: 'POST',
+        body: {
+          email: email.value,
+        },
+      })
+
+      authNotice.value = data.detail
+      return
+    }
+
+    const data = await api('/api/auth/login/', {
+      method: 'POST',
+      body: {
+        identifier: username.value,
+        password: password.value,
+      },
+    })
+
+    user.value = data.user
+    sessionReady.value = true
+    accountError.value = ''
+    password.value = ''
+    authDialog.value.close()
+
+  } catch (error) {
+    authError.value = error.message
+  } finally {
+    authBusy.value = false
+  }
+}
+function switchAuth(mode) {
+  authMode.value = mode
+  authError.value = ''
+  authNotice.value = ''
+  password.value = ''
+  confirmation.value = ''
+  termsAccepted.value = false
 }
 async function signOut() {
   if (gameNavigationLocked.value) return
@@ -425,7 +510,16 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 </script>
 
 <template>
-  <LegalPage v-if="legalPage" :page="legalPage" />
+  <EmailVerification
+    v-if="verificationRoute.active"
+    :key="verificationRoute.token"
+    :token="verificationRoute.token"
+  />
+
+  <LegalPage
+    v-else-if="legalPage"
+    :page="legalPage"
+  />
   <main v-else class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
     <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': ['games', 'history', 'statistics'].includes(screen)}">
       <a class="wordmark" href="/" :aria-disabled="gameNavigationLocked || undefined" @click.prevent="goHome">Wikipath</a>
@@ -534,17 +628,206 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <JourneyTree :visits="allVisits" :current-id="currentVisitId" :disabled="blocked || !!pendingVisit" @select="chooseTreeVisit" />
     </dialog>
 
-    <dialog ref="authDialog" class="account-dialog" aria-labelledby="auth-title" @cancel.prevent="closeAuth">
-      <div class="account-dialog-heading"><h2 id="auth-title">{{ authMode === 'login' ? 'Se connecter' : 'Créer un compte' }}</h2><button :disabled="authBusy" aria-label="Fermer" @click="closeAuth">×</button></div>
-      <p class="muted">Retrouvez vos explorations et reprenez votre parcours.</p>
-      <form @submit.prevent="submitAuth"><fieldset :disabled="authBusy"><label for="username">Nom d’utilisateur</label><input id="username" v-model="username" autocomplete="username" maxlength="150" required />
-        <label for="password">Mot de passe</label><input id="password" v-model="password" type="password" :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'" maxlength="128" required />
-        <template v-if="authMode === 'register'"><p class="muted">Au moins 10 caractères, sans mot de passe courant ni uniquement des chiffres.</p><label for="confirmation">Confirmer le mot de passe</label><input id="confirmation" v-model="confirmation" type="password" autocomplete="new-password" maxlength="128" required /></template>
-        <p class="auth-legal-note">Consultez les <a href="/#/conditions-utilisation" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="/#/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a> (nouvel onglet). Votre pseudonyme peut être visible dans les classements et les duels.</p>
-        <p v-if="authError" class="auth-error" role="alert">{{ authError }}</p><button class="account-submit" type="submit">{{ authBusy ? 'Veuillez patienter…' : authMode === 'login' ? 'Se connecter' : 'Créer mon compte' }}</button>
-        <button class="account-switch" type="button" @click="authMode = authMode === 'login' ? 'register' : 'login'; authError = ''; password = ''; confirmation = ''">{{ authMode === 'login' ? 'Pas encore de compte ? S’inscrire' : 'Déjà un compte ? Se connecter' }}</button>
-      </fieldset></form>
+    <dialog
+      ref="authDialog"
+      class="account-dialog"
+      aria-labelledby="auth-title"
+      @cancel.prevent="closeAuth"
+    >
+      <div class="account-dialog-heading">
+        <h2 id="auth-title">
+          {{
+            authMode === 'login'
+              ? 'Se connecter'
+              : authMode === 'register'
+                ? 'Créer un compte'
+                : 'Vérification de votre adresse'
+          }}
+        </h2>
+
+        <button
+          type="button"
+          :disabled="authBusy"
+          aria-label="Fermer"
+          @click="closeAuth"
+        >
+          ×
+        </button>
+      </div>
+
+      <form @submit.prevent="submitAuth">
+        <fieldset :disabled="authBusy">
+
+          <template v-if="authMode !== 'pending'">
+            <label for="username">
+              {{
+                authMode === 'login'
+                  ? 'Pseudonyme ou adresse e-mail'
+                  : 'Pseudonyme'
+              }}
+            </label>
+
+            <input
+              id="username"
+              v-model="username"
+              autocomplete="username"
+              :maxlength="authMode === 'login' ? 254 : 150"
+              :placeholder="authMode === 'login' ? 'Pseudonyme ou e-mail' : ''"
+              required
+            />
+          </template>
+
+          <template v-if="authMode !== 'login'">
+            <label for="account-email">
+              Adresse e-mail
+            </label>
+
+            <input
+              id="account-email"
+              v-model="email"
+              type="email"
+              autocomplete="email"
+              maxlength="254"
+              required
+            />
+
+            <p v-if="authMode === 'register'" class="muted">
+              Votre adresse e-mail ne sera pas affichée publiquement.
+            </p>
+          </template>
+
+          <template v-if="authMode !== 'pending'">
+            <label for="password">Mot de passe</label>
+
+            <input
+              id="password"
+              v-model="password"
+              type="password"
+              :autocomplete="
+                authMode === 'login'
+                  ? 'current-password'
+                  : 'new-password'
+              "
+              maxlength="128"
+              :minlength="authMode === 'register' ? 12 : undefined"
+              required
+            />
+          </template>
+
+          <template v-if="authMode === 'register'">
+            <p class="muted">
+              Au moins 12 caractères, sans mot de passe courant
+              ni uniquement des chiffres.
+            </p>
+
+            <label for="confirmation">
+              Confirmer le mot de passe
+            </label>
+
+            <input
+              id="confirmation"
+              v-model="confirmation"
+              type="password"
+              autocomplete="new-password"
+              maxlength="128"
+              required
+            />
+
+            <label class="auth-terms">
+              <input
+                v-model="termsAccepted"
+                type="checkbox"
+                required
+              />
+
+              <span>
+                J’accepte les
+                <a
+                  href="/#/conditions-utilisation"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  conditions d’utilisation
+                </a>
+                et reconnais avoir pris connaissance de la
+                <a
+                  href="/#/confidentialite"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  politique de confidentialité
+                </a>.
+              </span>
+            </label>
+          </template>
+
+          <template v-if="authMode === 'pending'">
+            <p>
+              Consultez votre boîte de réception pour activer
+              votre compte. Pensez également à vérifier vos
+              courriers indésirables.
+            </p>
+          </template>
+
+          <p
+            v-if="authNotice"
+            class="auth-notice"
+            role="status"
+          >
+            {{ authNotice }}
+          </p>
+
+          <p
+            v-if="authError"
+            class="auth-error"
+            role="alert"
+          >
+            {{ authError }}
+          </p>
+
+          <button class="account-submit" type="submit">
+            {{
+              authBusy
+                ? 'Veuillez patienter…'
+                : authMode === 'login'
+                  ? 'Se connecter'
+                  : authMode === 'register'
+                    ? 'Créer mon compte'
+                    : 'Renvoyer le lien'
+            }}
+          </button>
+
+          <button
+            v-if="authMode === 'login'"
+            class="account-switch"
+            type="button"
+            @click="switchAuth('register')"
+          >
+            Pas encore de compte ? S’inscrire
+          </button>
+
+          <button
+            v-if="authMode === 'login'"
+            class="account-switch"
+            type="button"
+            @click="switchAuth('pending')"
+          >
+            Renvoyer un lien de vérification
+          </button>
+
+          <button
+            v-if="authMode !== 'login'"
+            class="account-switch"
+            type="button"
+            @click="switchAuth('login')"
+          >
+            Revenir à la connexion
+          </button>
+
+        </fieldset>
+      </form>
     </dialog>
+
   </main>
 </template>
 
@@ -647,5 +930,36 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
   .app-shell .topbar.is-game-header { gap: 5px; }
   .app-shell .topbar.is-game-header .game-header-label { padding-left: 5px; font-size: 11px; }
   .app-shell .topbar.is-game-header .game-header-menu { font-size: 11px; max-width: 48px; }
+}
+
+.account-dialog .auth-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0;
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 1.5;
+}
+
+.account-dialog .auth-terms input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: #0645ad;
+}
+
+.account-dialog .auth-terms a {
+  color: #0645ad;
+}
+
+.account-dialog .auth-notice {
+  padding: 12px;
+  border: 1px solid #c8ccd1;
+  background: #f8f9fa;
+  color: #202122;
+  font-size: 14px;
+  line-height: 1.5;
 }
 </style>
