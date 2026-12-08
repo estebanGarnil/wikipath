@@ -40,6 +40,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.accounts.middleware.LastActivityMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -222,3 +223,9 @@ LOGIN_ATTEMPT_WINDOW = 15 * 60
 
 AUTH_EMAIL_HOURLY_LIMIT = 30
 AUTH_EMAIL_DAILY_LIMIT = 100
+
+# Account lifecycle
+
+LAST_ACTIVITY_UPDATE_INTERVAL = 15 * 60
+
+UNVERIFIED_ACCOUNT_RETENTION_DAYS = 7
