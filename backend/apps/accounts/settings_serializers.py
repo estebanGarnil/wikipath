@@ -64,3 +64,42 @@ class ConfirmEmailChangeSerializer(CurrentPasswordSerializer):
         max_length=2048,
         trim_whitespace=False,
     )
+
+
+class ChangePasswordSerializer(CurrentPasswordSerializer):
+
+    new_password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        max_length=128,
+    )
+
+    new_password_confirm = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        max_length=128,
+    )
+
+    def validate(self, attrs):
+        if (
+            attrs["new_password"]
+            != attrs["new_password_confirm"]
+        ):
+            raise serializers.ValidationError({
+                "new_password_confirm": (
+                    "Les mots de passe ne correspondent pas."
+                ),
+            })
+
+        if (
+            attrs["current_password"]
+            == attrs["new_password"]
+        ):
+            raise serializers.ValidationError({
+                "new_password": (
+                    "Le nouveau mot de passe doit être "
+                    "différent du mot de passe actuel."
+                ),
+            })
+
+        return attrs

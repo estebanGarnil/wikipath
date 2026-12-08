@@ -8,6 +8,7 @@ import {
 } from 'vue'
 
 import { api } from '../../lib/api.js'
+import AccountSecurity from './settings/AccountSecurity.vue'
 
 const props = defineProps({
   user: {
@@ -360,25 +361,12 @@ onBeforeUnmount(() => {
         </p>
       </section>
 
-      <section class="account-section">
-        <h2 class="wiki-section-title">
-          Sécurité
-        </h2>
-
-        <div class="settings-row">
-          <div class="settings-value">
-            <p class="settings-field-label">
-              Mot de passe
-            </p>
-
-            <p class="wiki-muted">
-              La modification du mot de passe
-              depuis les paramètres sera disponible
-              prochainement.
-            </p>
-          </div>
-        </div>
-      </section>
+      <AccountSecurity
+        :blocked="blocked || formBusy"
+        :available="account.email_verified"
+        @working="emit('working', $event)"
+        @updated="loadAccount"
+      />
 
     </template>
 

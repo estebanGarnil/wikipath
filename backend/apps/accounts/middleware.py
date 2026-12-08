@@ -40,6 +40,9 @@ ACTIVITY_ROUTES = {
     "accounts:change-username": {"POST"},
     "accounts:change-email": {"POST"},
     "accounts:confirm-email-change": {"POST"},
+
+    "accounts:change-password": {"POST"},
+    "accounts:revoke-other-sessions": {"POST"},
 }
 
 

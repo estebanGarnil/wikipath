@@ -6,6 +6,11 @@ from .password_reset import (
     PasswordResetConfirmView,
 )
 
+from .password_security import (
+    ChangePasswordView,
+    RevokeOtherSessionsView,
+)
+
 from .settings_views import (
     AccountSettingsView,
     ChangeUsernameView,
@@ -80,5 +85,17 @@ urlpatterns = [
         "settings/email/confirm/",
         ConfirmEmailChangeView.as_view(),
         name="confirm-email-change",
+    ),
+
+    path(
+        "settings/password/",
+        ChangePasswordView.as_view(),
+        name="change-password",
+    ),
+
+    path(
+        "settings/sessions/revoke/",
+        RevokeOtherSessionsView.as_view(),
+        name="revoke-other-sessions",
     ),
 ]
