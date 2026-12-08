@@ -6,8 +6,12 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from .tokens import make_verification_token
+
 
 
 logger = logging.getLogger(__name__)
@@ -53,3 +57,37 @@ def try_send_verification_email(user):
             type(exc).__name__,
         )
         return False
+
+
+def send_password_reset_email(user):
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+
+    query = urlencode({
+        "uid": uid,
+        "token": token,
+    })
+
+    reset_url = (
+        f"{settings.PUBLIC_ORIGIN}"
+        f"/#/reinitialisation-mot-de-passe?{query}"
+    )
+
+    message = render_to_string(
+        "accounts/password_reset_email.txt",
+        {
+            "username": user.get_username(),
+            "reset_url": reset_url,
+            "validity_minutes": (
+                settings.PASSWORD_RESET_TIMEOUT // 60
+            ),
+        },
+    )
+
+    return send_mail(
+        subject="Wikipath — Réinitialisation de votre mot de passe",
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )

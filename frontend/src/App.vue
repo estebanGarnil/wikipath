@@ -5,14 +5,18 @@ import HistoryPage from './components/HistoryPage.vue'
 import HomePage from './components/HomePage.vue'
 import LegalPage from './components/LegalPage.vue'
 import './legal.css'
+import PasswordReset from './components/PasswordReset.vue'
 import EmailVerification from './components/EmailVerification.vue'
 const legalRoutes = {'#/mentions-legales':'mentions','#/conditions-utilisation':'conditions','#/confidentialite':'confidentialite'}
 const legalPage = ref(legalRoutes[location.hash] || null)
 function syncLegalRoute() {
   legalPage.value = legalRoutes[location.hash] || null
   verificationRoute.value = readVerificationRoute()
+  passwordResetRoute.value = readPasswordResetRoute()
 
-  if (verificationRoute.value.active) {
+  if (passwordResetRoute.value.active) {
+    document.title = 'Réinitialisation du mot de passe — Wikipath'
+  } else if (verificationRoute.value.active) {
     document.title = 'Vérification du compte — Wikipath'
   } else if (!legalPage.value) {
     document.title = 'Wikipath'
@@ -26,6 +30,19 @@ function readVerificationRoute() {
     token: new URLSearchParams(query).get('token') || '',
   }
 }
+function readPasswordResetRoute() {
+  const [route, query = ''] = location.hash.split('?')
+  const params = new URLSearchParams(query)
+
+  return {
+    active: route === '#/reinitialisation-mot-de-passe',
+    uid: params.get('uid') || '',
+    token: params.get('token') || '',
+  }
+}
+
+const passwordResetRoute = ref(readPasswordResetRoute())
+
 const verificationRoute = ref(readVerificationRoute())
 import PageStatistics from './components/PageStatistics.vue'
 import { pageVisitEvent } from './lib/pageVisits.js'
@@ -207,6 +224,7 @@ function openAuth() {
   authDialog.value.showModal()
 }
 function closeAuth() { if (!authBusy.value) { authDialog.value.close(); password.value = ''; confirmation.value = '' } }
+
 async function submitAuth() {
   if (authBusy.value) return
 
@@ -231,12 +249,23 @@ async function submitAuth() {
       confirmation.value = ''
       authNotice.value = data.detail
       authMode.value = 'pending'
-
       return
     }
 
     if (authMode.value === 'pending') {
       const data = await api('/api/auth/resend-verification/', {
+        method: 'POST',
+        body: {
+          email: email.value,
+        },
+      })
+
+      authNotice.value = data.detail
+      return
+    }
+
+    if (authMode.value === 'forgot') {
+      const data = await api('/api/auth/password-reset/', {
         method: 'POST',
         body: {
           email: email.value,
@@ -267,6 +296,7 @@ async function submitAuth() {
     authBusy.value = false
   }
 }
+
 function switchAuth(mode) {
   authMode.value = mode
   authError.value = ''
@@ -510,8 +540,15 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 </script>
 
 <template>
+  <PasswordReset
+    v-if="passwordResetRoute.active"
+    :key="passwordResetRoute.uid + ':' + passwordResetRoute.token"
+    :uid="passwordResetRoute.uid"
+    :token="passwordResetRoute.token"
+  />
+
   <EmailVerification
-    v-if="verificationRoute.active"
+    v-else-if="verificationRoute.active"
     :key="verificationRoute.token"
     :token="verificationRoute.token"
   />
@@ -637,11 +674,12 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <div class="account-dialog-heading">
         <h2 id="auth-title">
           {{
-            authMode === 'login'
-              ? 'Se connecter'
-              : authMode === 'register'
-                ? 'Créer un compte'
-                : 'Vérification de votre adresse'
+            {
+              login: 'Se connecter',
+              register: 'Créer un compte',
+              pending: 'Vérification de votre adresse',
+              forgot: 'Mot de passe oublié'
+            }[authMode]
           }}
         </h2>
 
@@ -658,7 +696,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <form @submit.prevent="submitAuth">
         <fieldset :disabled="authBusy">
 
-          <template v-if="authMode !== 'pending'">
+          <template v-if="['login', 'register'].includes(authMode)">
             <label for="username">
               {{
                 authMode === 'login'
@@ -696,7 +734,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             </p>
           </template>
 
-          <template v-if="authMode !== 'pending'">
+          <template v-if="['login', 'register'].includes(authMode)">
             <label for="password">Mot de passe</label>
 
             <input
@@ -769,6 +807,12 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             </p>
           </template>
 
+          <p v-if="authMode === 'forgot'" class="muted">
+            Renseignez l’adresse e-mail associée à votre compte.
+            Un lien de réinitialisation vous permettra de choisir
+            un nouveau mot de passe.
+          </p>
+
           <p
             v-if="authNotice"
             class="auth-notice"
@@ -789,12 +833,22 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             {{
               authBusy
                 ? 'Veuillez patienter…'
-                : authMode === 'login'
-                  ? 'Se connecter'
-                  : authMode === 'register'
-                    ? 'Créer mon compte'
-                    : 'Renvoyer le lien'
+                : {
+                    login: 'Se connecter',
+                    register: 'Créer mon compte',
+                    pending: 'Renvoyer le lien',
+                    forgot: 'Envoyer un lien'
+                  }[authMode]
             }}
+          </button>
+
+          <button
+            v-if="authMode === 'login'"
+            class="account-switch"
+            type="button"
+            @click="switchAuth('forgot')"
+          >
+            Mot de passe oublié ?
           </button>
 
           <button
@@ -804,15 +858,6 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
             @click="switchAuth('register')"
           >
             Pas encore de compte ? S’inscrire
-          </button>
-
-          <button
-            v-if="authMode === 'login'"
-            class="account-switch"
-            type="button"
-            @click="switchAuth('pending')"
-          >
-            Renvoyer un lien de vérification
           </button>
 
           <button

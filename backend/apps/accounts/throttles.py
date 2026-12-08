@@ -29,3 +29,13 @@ class ResendVerificationThrottle(AccountThrottle):
 class LoginThrottle(AccountThrottle):
     scope = "account_login"
     rate = "15/minute"
+
+
+class PasswordResetRequestThrottle(AccountThrottle):
+    scope = "account_password_reset_request"
+    rate = "5/hour"
+
+
+class PasswordResetConfirmThrottle(AccountThrottle):
+    scope = "account_password_reset_confirm"
+    rate = "10/hour"
