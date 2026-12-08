@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GameHub from './components/GameHub.vue'
+import HistoryPage from './components/HistoryPage.vue'
 import HomePage from './components/HomePage.vue'
 import LegalPage from './components/LegalPage.vue'
 import './legal.css'
@@ -349,6 +350,8 @@ function followArticle(data) {
 async function showHistory() {
   if (gameNavigationLocked.value) return
   if (!user.value || blocked.value) return
+  closeSearch(); accountMenuOpen.value = false
+  graphController?.abort(); ++graphVersion; busy.value = false
   screen.value = 'history'; detail.value = null; visits.value = []; journeys.value = []; journeysNext.value = null
   const version = ++historyVersion; historyBusy.value = true; historyError.value = ''
   try { const data = await api('/api/explorations/'); if (version === historyVersion) {journeys.value = data.results; journeysNext.value = paginationPath(data.next)} }
@@ -424,9 +427,9 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 <template>
   <LegalPage v-if="legalPage" :page="legalPage" />
   <main v-else class="app-shell" :class="{'is-home': home, 'is-exploring': screen === 'graph' && !!selected}">
-    <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': screen === 'games'}">
+    <header class="topbar" :class="{'search-expanded': searchExpanded, 'is-game-header': screen === 'games' || screen === 'history'}">
       <a class="wordmark" href="/" :aria-disabled="gameNavigationLocked || undefined" @click.prevent="goHome">Wikipath</a>
-      <div v-if="!home && screen !== 'games'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
+      <div v-if="!home && screen !== 'games' && screen !== 'history'" ref="headerSearch" class="search header-search" @focusin="openSearch('header')" @keydown.esc.prevent="escapeSearch">
         <button class="mobile-search-trigger" type="button" aria-label="Rechercher un article" @click="openSearch('header'); nextTick(() => headerInput?.focus())"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <label class="sr-only" for="search">Rechercher une page Wikipédia</label>
         <div class="search-field" @click="openSearch('header'); headerInput?.focus()"><span aria-hidden="true">⌕</span><input ref="headerInput" id="search" @click="openSearch('header')" v-model="query" type="search" autocomplete="off" placeholder="Rechercher une page Wikipédia…" /></div>
@@ -435,6 +438,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
           <template v-else><button v-for="item in suggestions" :key="item.page_id" :disabled="blocked || !!pendingVisit" @click="start(item)">{{ item.title }} <span aria-hidden="true">↗</span></button><p v-if="!suggestions.length">Aucune page trouvée.</p></template>
         </div>
       </div>
+      <span v-if="screen === 'history'" class="game-header-label">Historique</span>
       <span v-if="screen === 'games'" class="game-header-label" :title="gameHeaderLabel">{{ gameHeaderLabel }}</span>
       <button v-if="screen === 'games' && gameMode" type="button" class="wiki-link game-header-menu" :disabled="gameNavigationLocked || blocked" @click="returnToGameMenu">Modes de jeu</button>
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
@@ -461,23 +465,24 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 
     <PageStatistics v-if="screen === 'statistics'" :user="user" :has-selection="!!selected" @back="leaveStatistics" @login="openAuth" />
 
-    <section v-if="screen === 'history'" class="saved-history">
-      <div class="history-heading"><div><p class="history-eyebrow">VOTRE ESPACE</p><h1>Historique des explorations</h1></div><button @click="screen = 'graph'">Retour au graphe</button></div>
-      <p v-if="historyError" class="app-notice" role="alert">{{ historyError }} <button @click="showHistory">Recharger</button></p>
-      <div v-if="detail" class="journey-detail">
-        <button @click="showHistory">← Tous les parcours</button><h2>{{ detail.start_page_title }}</h2><p class="muted">Commencé le {{ date(detail.created_at) }}</p>
-        <JourneyTree :visits="visits" :current-id="detail.last_visit?.id" :disabled="blocked" @select="resume(detail, $event)" />
-        <button v-if="visitsNext" :disabled="historyBusy" @click="moreVisits">Afficher la suite du parcours</button>
-        <div class="resume-box"><p class="muted">Cliquez sur une visite pour reprendre sa branche. Le graphe recharge au maximum quatre étapes et leurs voisins.</p><p v-if="detail.last_visit">Reprendre depuis <strong>{{ detail.last_visit.page_title }}</strong></p><button :disabled="blocked || !detail.last_visit" @click="resume(detail)">Reprendre l’exploration →</button></div>
-      </div>
-      <template v-else>
-        <p class="muted">Chaque recherche sélectionnée démarre un nouveau parcours.</p>
-        <div class="journey-cards"><button v-for="item in journeys" :key="item.id" class="journey-card" :disabled="historyBusy || saving" @click="openJourney(item)"><span class="journey-card-title">{{ item.start_page_title }}</span><time :datetime="item.created_at">{{ date(item.created_at) }}</time><span class="journey-card-link">Voir le parcours →</span></button></div>
-        <p v-if="!historyBusy && !journeys.length && !historyError" class="muted">Aucun parcours enregistré. Lancez une recherche pour commencer.</p>
-        <button v-if="journeysNext" :disabled="historyBusy" @click="moreJourneys">Afficher les parcours suivants</button>
-      </template>
-      <p v-if="historyBusy" role="status">Chargement…</p>
-    </section>
+    <HistoryPage
+      v-if="screen === 'history'"
+      :journeys="journeys"
+      :detail="detail"
+      :visits="visits"
+      :has-more-journeys="!!journeysNext"
+      :has-more-visits="!!visitsNext"
+      :busy="historyBusy"
+      :blocked="blocked"
+      :error="historyError"
+      :has-selection="!!selected"
+      @back="leaveStatistics"
+      @list="showHistory"
+      @open="openJourney"
+      @more-journeys="moreJourneys"
+      @more-visits="moreVisits"
+      @resume="resume(detail, $event)"
+    />
 
     <div v-if="screen === 'graph'" class="workspace" :style="{'--reader-height': selected && !readingMode ? readerLayout.height + 'px' : '0px'}" :class="{'home-workspace': home, 'reading-mode':readingMode}">
       <aside v-if="selected" class="journey" :class="{'is-collapsed':journeyCollapsed}" aria-label="Parcours actuel"><h2><button class="journey-toggle" type="button" :aria-expanded="!journeyCollapsed" aria-controls="desktop-journey" :aria-label="journeyCollapsed ? 'Déplier le parcours' : 'Replier le parcours'" @click="journeyCollapsed = !journeyCollapsed"><span>Parcours</span><span aria-hidden="true">{{ journeyCollapsed ? '›' : '‹' }}</span></button></h2><p v-if="!history.length" class="muted">Votre exploration commence ici.</p>
