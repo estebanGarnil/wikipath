@@ -1,0 +1,16 @@
+Bonjour {{ username }},
+
+Vous avez créé un compte sur Wikipath.
+
+Pour confirmer votre adresse e-mail et activer votre compte,
+veuillez accéder au lien suivant :
+
+{{ verification_url }}
+
+Ce lien est valable pendant {{ validity_hours }} heures.
+
+Si vous n'êtes pas à l'origine de cette inscription,
+vous pouvez ignorer ce message.
+
+Wikipath
+https://explorewikipath.com
