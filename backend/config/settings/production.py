@@ -148,3 +148,35 @@ REST_FRAMEWORK = {
         "rest_framework.renderers.JSONRenderer",
     ],
 }
+
+# Transactional emails
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+
+EMAIL_HOST = required_env("EMAIL_HOST")
+EMAIL_HOST_USER = required_env("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = required_env("EMAIL_HOST_PASSWORD")
+
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "465"))
+DEFAULT_FROM_EMAIL = required_env("DEFAULT_FROM_EMAIL")
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+if EMAIL_USE_TLS == EMAIL_USE_SSL:
+    raise ImproperlyConfigured(
+        "Activez exactement un mode de chiffrement SMTP : TLS ou SSL."
+    )
+
+if EMAIL_USE_SSL and EMAIL_PORT != 465:
+    raise ImproperlyConfigured(
+        "Le port SMTP SSL attendu est 465."
+    )
+
+if EMAIL_USE_TLS and EMAIL_PORT != 587:
+    raise ImproperlyConfigured(
+        "Le port SMTP STARTTLS attendu est 587."
+    )
+
+if EMAIL_TIMEOUT <= 0:
+    raise ImproperlyConfigured(
+        "EMAIL_TIMEOUT doit être strictement positif."
+    )
