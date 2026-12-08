@@ -445,7 +445,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
         <template v-if="user">
           <button ref="accountToggle" class="account-toggle" :aria-label="'Compte de ' + user.username" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
-            <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span><span v-if="!home" aria-hidden="true">⌄</span>
+            <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span>
           </button>
           <div v-if="accountMenuOpen" id="account-dropdown" class="account-dropdown">
             <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showGames">Jouer</button>
