@@ -1,8 +1,16 @@
 
 from django.urls import path
+
 from .password_reset import (
     PasswordResetRequestView,
     PasswordResetConfirmView,
+)
+
+from .settings_views import (
+    AccountSettingsView,
+    ChangeUsernameView,
+    ChangeEmailView,
+    ConfirmEmailChangeView,
 )
 
 from .views import (
@@ -37,6 +45,7 @@ urlpatterns = [
         ResendVerificationView.as_view(),
         name="resend-verification",
     ),
+
     path(
         "password-reset/",
         PasswordResetRequestView.as_view(),
@@ -47,5 +56,29 @@ urlpatterns = [
         "password-reset/confirm/",
         PasswordResetConfirmView.as_view(),
         name="password-reset-confirm",
+    ),
+
+    path(
+        "settings/",
+        AccountSettingsView.as_view(),
+        name="settings",
+    ),
+
+    path(
+        "settings/username/",
+        ChangeUsernameView.as_view(),
+        name="change-username",
+    ),
+
+    path(
+        "settings/email/",
+        ChangeEmailView.as_view(),
+        name="change-email",
+    ),
+
+    path(
+        "settings/email/confirm/",
+        ConfirmEmailChangeView.as_view(),
+        name="confirm-email-change",
     ),
 ]

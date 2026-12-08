@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import GameHub from './components/GameHub.vue'
 import AccountLayout from './components/accounts/AccountLayout.vue'
 import AccountOverview from './components/accounts/AccountOverview.vue'
+import AccountSettings from './components/accounts/AccountSettings.vue'
+import EmailChangeConfirmation from './components/accounts/EmailChangeConfirmation.vue'
 import HistoryPage from './components/HistoryPage.vue'
 import HomePage from './components/HomePage.vue'
 import LegalPage from './components/LegalPage.vue'
@@ -15,8 +17,11 @@ function syncLegalRoute() {
   legalPage.value = legalRoutes[location.hash] || null
   verificationRoute.value = readVerificationRoute()
   passwordResetRoute.value = readPasswordResetRoute()
+  emailChangeRoute.value = readEmailChangeRoute()
 
-  if (passwordResetRoute.value.active) {
+  if (emailChangeRoute.value.active) {
+    document.title = 'Confirmation de votre adresse — Wikipath'
+  } else if (passwordResetRoute.value.active) {
     document.title = 'Réinitialisation du mot de passe — Wikipath'
   } else if (verificationRoute.value.active) {
     document.title = 'Vérification du compte — Wikipath'
@@ -42,6 +47,17 @@ function readPasswordResetRoute() {
     token: params.get('token') || '',
   }
 }
+
+function readEmailChangeRoute() {
+  const [route, query = ''] = location.hash.split('?')
+
+  return {
+    active: route === '#/confirmation-adresse-email',
+    token: new URLSearchParams(query).get('token') || '',
+  }
+}
+
+const emailChangeRoute = ref(readEmailChangeRoute())
 
 const passwordResetRoute = ref(readPasswordResetRoute())
 
@@ -145,6 +161,16 @@ const termsAccepted = ref(false)
 const authNotice = ref('')
 const screen = ref('graph'), explorationId = ref(null), visitPosition = ref(0)
 const accountSection = ref('overview')
+const accountSettingsWorking = ref(false)
+
+function updateAccountUser(data) {
+  if (user.value?.id === data.id) {
+    user.value = {
+      ...user.value,
+      username: data.username,
+    }
+  }
+}
 const accountOrigin = ref('graph')
 const gameHub = ref(null)
 const gameMode = ref(null)
@@ -164,7 +190,12 @@ const saving = ref(false), saveError = ref(''), pendingVisit = ref(null)
 const journeys = ref([]), journeysNext = ref(null), historyBusy = ref(false), historyError = ref('')
 const detail = ref(null), visits = ref([]), visitsNext = ref(null)
 let searchController, graphController, timer, searchVersion = 0, graphVersion = 0, historyVersion = 0
-const blocked = computed(() => saving.value || authBusy.value || !sessionReady.value)
+const blocked = computed(() =>
+  saving.value ||
+  authBusy.value ||
+  accountSettingsWorking.value ||
+  !sessionReady.value
+)
 const pageProgress = computed(() => selected.value ? progress.value[`${selected.value.page_id}:${direction.value}`] : null)
 const visibleGraph = computed(() => branchGraph(history.value, neighborhoods.value, direction.value))
 const pageVisitQueue = ref([]), pageVisitError = ref(''), pageVisitSending = ref(false)
@@ -403,7 +434,7 @@ async function signOut() {
 }
 function goHome() {
   if (gameNavigationLocked.value) return
-  if (saving.value || authBusy.value) return
+  if (saving.value || authBusy.value || accountSettingsWorking.value) return
   if (pendingVisit.value) {
     saveError.value = 'Une visite reste à enregistrer. Réessayez son enregistrement ou reprenez le parcours depuis l’historique avant de revenir à l’accueil.'
     return
@@ -625,8 +656,17 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 </script>
 
 <template>
+  <EmailChangeConfirmation
+    v-if="emailChangeRoute.active"
+    :key="emailChangeRoute.token"
+    :token="emailChangeRoute.token"
+    :user="user"
+    :session-ready="sessionReady"
+    @login="openAuth"
+  />
+
   <PasswordReset
-    v-if="passwordResetRoute.active"
+    v-else-if="passwordResetRoute.active"
     :key="passwordResetRoute.uid + ':' + passwordResetRoute.token"
     :uid="passwordResetRoute.uid"
     :token="passwordResetRoute.token"
@@ -754,43 +794,15 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
         </div>
       </section>
 
-      <section
+      <AccountSettings
         v-else-if="accountSection === 'settings'"
-        class="account-standard-page"
-      >
-        <header class="account-page-heading">
-          <h1 class="wiki-page-title">Paramètres</h1>
-          <p class="wiki-description">
-            Gérez votre compte Wikipath.
-          </p>
-        </header>
-
-        <section class="account-section">
-          <h2 class="wiki-section-title">
-            Informations du compte
-          </h2>
-
-          <p>Pseudonyme : {{ user.username }}</p>
-
-          <p class="wiki-muted">
-            Les paramètres du compte seront
-            complétés prochainement.
-          </p>
-        </section>
-
-        <section class="account-section">
-          <h2 class="wiki-section-title">Session</h2>
-
-          <button
-            type="button"
-            class="wiki-button"
-            :disabled="blocked"
-            @click="signOut"
-          >
-            Se déconnecter
-          </button>
-        </section>
-      </section>
+        :key="user.id"
+        :user="user"
+        :blocked="blocked"
+        @user-updated="updateAccountUser"
+        @sign-out="signOut"
+        @working="accountSettingsWorking = $event"
+      />
     </AccountLayout>
 
     <GameHub v-if="screen === 'games'" ref="gameHub" :key="user?.id ?? 'anonymous'" :user="user" @mode-change="gameMode = $event" @working="gameWorking = $event" @login="openAuth" @back="leaveStatistics" />
@@ -864,6 +876,10 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <p class="muted">Choisissez une visite pour revenir à cette étape.</p>
       <JourneyTree :visits="allVisits" :current-id="currentVisitId" :disabled="blocked || !!pendingVisit" @select="chooseTreeVisit" />
     </dialog>
+
+
+
+  </main>
 
     <dialog
       ref="authDialog"
@@ -1072,8 +1088,6 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
         </fieldset>
       </form>
     </dialog>
-
-  </main>
 </template>
 
 

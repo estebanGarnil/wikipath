@@ -35,6 +35,11 @@ ACTIVITY_ROUTES = {
     "games:duel-ready": {"POST"},
     "games:duel-move": {"POST"},
     "games:duel-abandon": {"POST"},
+
+    "accounts:settings": {"GET"},
+    "accounts:change-username": {"POST"},
+    "accounts:change-email": {"POST"},
+    "accounts:confirm-email-change": {"POST"},
 }
 
 

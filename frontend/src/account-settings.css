@@ -1,0 +1,250 @@
+
+/* Wikipath — Paramètres du compte */
+
+.account-settings .settings-list {
+  margin: 0;
+  padding: 0;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 24px;
+  min-height: 76px;
+  padding: 18px 0;
+
+  border-bottom: 1px solid #eaecf0;
+}
+
+.settings-value {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-value dt,
+.settings-field-label {
+  margin: 0 0 8px;
+
+  color: var(--wiki-color-muted, #54595d);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.settings-value dd {
+  margin: 0;
+
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.settings-row > .wiki-link {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.settings-value > .wiki-muted {
+  margin: 8px 0 0;
+}
+
+.settings-verification {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  margin-top: 8px;
+
+  color: #54595d;
+  font-size: 12px;
+}
+
+.settings-verification.is-verified {
+  color: #26734d;
+}
+
+.settings-notice {
+  padding: 14px 16px;
+  margin-bottom: 24px;
+
+  border: 1px solid #c8ccd1;
+
+  background: #f8f9fa;
+
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Dialogue de modification */
+
+.settings-dialog {
+  box-sizing: border-box;
+
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+
+  padding: 28px;
+  overflow-y: auto;
+
+  border: 1px solid #202122;
+  border-radius: 0;
+
+  background: #fff;
+  color: #202122;
+}
+
+.settings-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.settings-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  margin-bottom: 24px;
+}
+
+.settings-dialog-heading h2 {
+  margin: 0;
+
+  font: normal 28px/1.3 Georgia, serif;
+}
+
+.settings-dialog-close {
+  padding: 0 4px;
+
+  border: 0;
+  background: transparent;
+
+  font-size: 28px;
+  line-height: 1;
+}
+
+.settings-dialog form fieldset {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+
+  border: 0;
+}
+
+.settings-dialog form label {
+  margin: 16px 0 8px;
+
+  font-size: 14px;
+}
+
+.settings-dialog input,
+.email-change-content input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+
+  padding: 10px 12px;
+
+  border: 1px solid #72777d;
+  border-radius: 0;
+
+  background: #fff;
+  color: #202122;
+
+  font: inherit;
+}
+
+.settings-dialog form button[type="submit"] {
+  width: 100%;
+
+  min-height: 44px;
+  margin-top: 24px;
+}
+
+/* Confirmation d'adresse */
+
+.email-change-page {
+  min-height: 100dvh;
+
+  background: #fff;
+  color: #202122;
+}
+
+.email-change-header {
+  padding: 18px 24px;
+
+  border-bottom: 1px solid #c8ccd1;
+}
+
+.email-change-header a {
+  font: 30px Georgia, serif;
+  text-decoration: none;
+}
+
+.email-change-content {
+  box-sizing: border-box;
+
+  width: 100%;
+  max-width: 640px;
+
+  margin: 56px auto;
+  padding: 0 24px 40px;
+}
+
+.email-change-content h1 {
+  margin-bottom: 24px;
+}
+
+.email-change-content p {
+  line-height: 1.65;
+}
+
+.email-change-content form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.email-change-content input {
+  max-width: 360px;
+}
+
+.email-change-content footer {
+  margin-top: 32px;
+  padding-top: 16px;
+
+  border-top: 1px solid #c8ccd1;
+}
+
+/* Mobile */
+
+@media (max-width: 650px) {
+  .settings-row {
+    gap: 12px;
+    padding: 16px 0;
+  }
+
+  .settings-value dd {
+    font-size: 15px;
+  }
+
+  .settings-dialog {
+    padding: 20px;
+  }
+
+  .settings-dialog-heading h2 {
+    font-size: 24px;
+  }
+
+  .email-change-content {
+    margin-top: 32px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}

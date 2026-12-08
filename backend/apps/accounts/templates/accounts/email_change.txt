@@ -1,0 +1,22 @@
+{% autoescape off %}Bonjour {{ username }},
+
+Vous avez demandé à modifier l'adresse e-mail
+associée à votre compte Wikipath.
+
+Pour confirmer votre nouvelle adresse, veuillez
+accéder au lien suivant :
+
+{{ confirmation_url }}
+
+Ce lien est valable pendant {{ validity_minutes }} minutes.
+
+Votre ancienne adresse restera associée à votre
+compte tant que cette modification n'aura pas
+été confirmée.
+
+Si vous n'êtes pas à l'origine de cette demande,
+ignorez simplement ce message.
+
+Wikipath
+https://explorewikipath.com
+{% endautoescape %}
