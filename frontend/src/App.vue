@@ -291,7 +291,21 @@ async function submitAuth() {
     authDialog.value.close()
 
   } catch (error) {
-    authError.value = error.message
+    if (
+      authMode.value === 'login' &&
+      error.status === 403 &&
+      error.data?.verification_required
+    ) {
+      email.value = error.data.email
+      password.value = ''
+      confirmation.value = ''
+
+      authMode.value = 'pending'
+      authNotice.value = error.data.detail
+      authError.value = ''
+    } else {
+      authError.value = error.message
+    }
   } finally {
     authBusy.value = false
   }

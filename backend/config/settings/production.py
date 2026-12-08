@@ -180,3 +180,5 @@ if EMAIL_TIMEOUT <= 0:
     raise ImproperlyConfigured(
         "EMAIL_TIMEOUT doit être strictement positif."
     )
+
+TRUST_PROXY_CLIENT_IP = True

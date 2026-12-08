@@ -12,6 +12,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from rest_framework.test import APIClient
+from urllib.parse import urlsplit, parse_qs
 
 
 User = get_user_model()
@@ -277,3 +278,45 @@ class PasswordResetTests(TestCase):
         response = self.confirm_reset()
 
         self.assertEqual(response.status_code, 400)
+
+    def test_reset_email_contains_valid_url(self):
+        self.request_reset()
+
+        self.assertEqual(len(mail.outbox), 1)
+
+        body = mail.outbox[0].body
+
+        url = next(
+            line.strip()
+            for line in body.splitlines()
+            if "/#/reinitialisation-mot-de-passe?" in line
+        )
+
+        fragment = urlsplit(url).fragment
+        route, query = fragment.split("?", 1)
+
+        params = parse_qs(query)
+
+        self.assertEqual(
+            route,
+            "/reinitialisation-mot-de-passe",
+        )
+
+        self.assertEqual(
+            set(params.keys()),
+            {"uid", "token"},
+        )
+
+        self.assertEqual(
+            params["uid"][0],
+            urlsafe_base64_encode(
+                force_bytes(self.user.pk)
+            ),
+        )
+
+        self.assertTrue(
+            default_token_generator.check_token(
+                self.user,
+                params["token"][0],
+            )
+        )

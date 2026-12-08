@@ -16,6 +16,7 @@ limit_req_zone $auth_client_key zone=auth_register:10m rate=3r/m;
 # Limites partagées entre les routes WebSocket, par adresse client.
 limit_req_zone $auth_client_key zone=ws_open:10m rate=30r/m;
 limit_conn_zone $auth_client_key zone=ws_connections:10m;
+limit_req_zone $auth_client_key zone=auth_recovery:10m rate=6r/m;
 
 server {
     listen 80 default_server;
@@ -54,6 +55,14 @@ server {
 
     location = /api/auth/register/ {
         limit_req zone=auth_register burst=2 nodelay;
+        limit_req_status 429;
+
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header Connection "";
+    }
+
+    location ~ ^/api/auth/(verify-email|resend-verification|password-reset(/confirm)?)/$ {
+        limit_req zone=auth_recovery burst=5 nodelay;
         limit_req_status 429;
 
         include /etc/nginx/snippets/proxy.conf;

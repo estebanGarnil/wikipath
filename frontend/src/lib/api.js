@@ -15,6 +15,8 @@ export async function api(url, { method = 'GET', body, signal } = {}) {
     const flatten = value => typeof value === 'string' ? value : Array.isArray(value) ? value.map(flatten).join(' ') : value && typeof value === 'object' ? Object.entries(value).map(([k,v]) => `${k === 'detail' ? '' : k + ' : '}${flatten(v)}`).join('\n') : ''
     const error = new Error((typeof data?.detail === 'string' ? data.detail : flatten(data)) || `La requête a échoué (${response.status}).`)
     error.status = response.status
+    error.data = data
+
     throw error
   }
   if (data?.csrf_token) csrf = data.csrf_token

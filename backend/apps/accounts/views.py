@@ -14,6 +14,7 @@ from django.utils.crypto import salted_hmac
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
+from django.contrib.auth.hashers import make_password
 
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
@@ -38,7 +39,7 @@ from .tokens import (
     check_verification_state,
     decode_verification_token,
 )
-
+from .security import allow_login_attempt
 
 User = get_user_model()
 
@@ -250,6 +251,7 @@ class ResendVerificationView(APIView):
         return Response(response, status=202)
 
 
+
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
@@ -264,29 +266,84 @@ class LoginView(APIView):
         identifier = serializer.validated_data["identifier"]
         password = serializer.validated_data["password"]
 
-        username = identifier
+        accounts = User.objects.select_related("profile")
 
         if "@" in identifier:
-            account = User.objects.filter(
+            account = accounts.filter(
                 email__iexact=identifier,
-                profile__email_verified_at__isnull=False,
-            ).select_related("profile").first()
+            ).first()
+        else:
+            account = accounts.filter(
+                username=User.normalize_username(identifier),
+            ).first()
 
-            if account is not None and account.profile.email_is_verified:
-                username = account.get_username()
+        identity = (
+            f"user:{account.pk}"
+            if account is not None
+            else f"unknown:{identifier.lower()}"
+        )
+
+        if not allow_login_attempt(identity):
+            return Response({
+                "detail": (
+                    "Trop de tentatives de connexion. "
+                    "Veuillez réessayer ultérieurement."
+                ),
+            }, status=429)
+
+        invalid_response = {
+            "detail": (
+                "Identifiants incorrects ou compte non activé."
+            ),
+        }
+
+        if account is None:
+            # Effectuer un hachage même si le compte est inconnu
+            # afin de réduire les différences de temps de réponse.
+            make_password(password)
+            return Response(invalid_response, status=400)
+
+        profile = getattr(account, "profile", None)
+
+        if not account.check_password(password):
+            return Response(invalid_response, status=400)
+
+        if not account.is_active:
+            pending_verification = (
+                profile is not None
+                and bool(account.email)
+                and profile.terms_accepted_at is not None
+                and profile.email_verified_at is None
+                and not account.is_staff
+                and not account.is_superuser
+            )
+
+            if pending_verification:
+                return Response({
+                    "detail": (
+                        "Vous devez confirmer votre adresse "
+                        "e-mail avant de vous connecter."
+                    ),
+                    "verification_required": True,
+                    "email": account.email,
+                }, status=403)
+
+            return Response(invalid_response, status=400)
+
+        if (
+            profile is None
+            or not profile.email_is_verified
+        ):
+            return Response(invalid_response, status=400)
 
         user = authenticate(
             request=request,
-            username=username,
+            username=account.get_username(),
             password=password,
         )
 
         if user is None:
-            return Response({
-                "detail": (
-                    "Identifiants incorrects ou compte non activé."
-                )
-            }, status=400)
+            return Response(invalid_response, status=400)
 
         login(request, user)
 

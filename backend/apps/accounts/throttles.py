@@ -1,13 +1,42 @@
 
+from ipaddress import ip_address
+
+from django.conf import settings
+from django.utils.crypto import salted_hmac
+
 from rest_framework.throttling import SimpleRateThrottle
+
+
+def get_client_ip(request):
+    if getattr(settings, "TRUST_PROXY_CLIENT_IP", False):
+        value = request.META.get(
+            "HTTP_X_FORWARDED_FOR", ""
+        ).strip()
+    else:
+        value = request.META.get(
+            "REMOTE_ADDR", ""
+        ).strip()
+
+    try:
+        return str(ip_address(value))
+    except ValueError:
+        return "unknown"
 
 
 class AccountThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
+        client_ip = get_client_ip(request)
+
+        digest = salted_hmac(
+            "wikipath.accounts.network-throttle",
+            client_ip,
+            algorithm="sha256",
+        ).hexdigest()
+
         return self.cache_format % {
             "scope": self.scope,
-            "ident": self.get_ident(request),
+            "ident": digest,
         }
 
 
