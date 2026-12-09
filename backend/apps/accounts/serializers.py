@@ -12,7 +12,7 @@ from .models import UserProfile
 
 User = get_user_model()
 
-TERMS_VERSION = "2026-12-08"
+TERMS_VERSION = "2026-12-09"
 
 
 def normalize_email(value):
