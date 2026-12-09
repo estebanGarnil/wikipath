@@ -53,19 +53,40 @@ class SoloGameTests(TestCase):
         ))
         return [{"title": title}] if title is not None else []
 
-    def start_game(self):
+    def start_game(self, *, skip_countdown=True):
         body = {
             "challenge_id": str(self.challenge.pk),
             "game_id": str(uuid.uuid4()),
         }
+
         response = self.client.post(
             "/api/games/solo/",
             body,
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.data)
+
+        self.assertEqual(
+            response.status_code,
+            201,
+            response.data,
+        )
 
         game = Game.objects.get(pk=body["game_id"])
+
+        if skip_countdown:
+            duration = game.deadline_at - game.started_at
+
+            game.started_at = (
+                timezone.now() - timedelta(seconds=1)
+            )
+
+            game.deadline_at = game.started_at + duration
+
+            game.save(update_fields=[
+                "started_at",
+                "deadline_at",
+            ])
+
         return game, body, response
 
     @staticmethod
@@ -92,8 +113,11 @@ class SoloGameTests(TestCase):
         self.assertEqual(participant.move_count, 0)
         self.assertFalse(GameMove.objects.filter(participant=participant).exists())
 
+
     def test_creation_retry_preserves_timer(self):
-        game, body, first = self.start_game()
+        game, body, first = self.start_game(
+            skip_countdown=False,
+        )
 
         retry = self.client.post(
             "/api/games/solo/",
@@ -569,3 +593,33 @@ class SoloGameTests(TestCase):
         self.assertEqual(response.status_code, 403)
         game.refresh_from_db()
         self.assertEqual(game.status, "running")
+
+    def test_move_before_countdown_end_is_rejected(self):
+        game, _, _ = self.start_game(
+            skip_countdown=False,
+        )
+
+        before_start = game.started_at - timedelta(seconds=1)
+
+        with patch(
+            "apps.games.services.timezone.now",
+            return_value=before_start,
+        ):
+            response = self.send(
+                game,
+                self.action(1, 63, 1249),
+            )
+
+        self.assertEqual(
+            response.status_code,
+            409,
+            response.data,
+        )
+
+        self.assertEqual(
+            response.data["detail"],
+            "La partie n'a pas encore commencé.",
+        )
+
+        self.assert_no_moves(game)
+        self.graph_mock.assert_not_called()
