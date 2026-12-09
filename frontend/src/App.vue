@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import GameHub from './components/GameHub.vue'
 import AccountLayout from './components/accounts/AccountLayout.vue'
 import AccountOverview from './components/accounts/AccountOverview.vue'
+import AccountGames from './components/accounts/AccountGames.vue'
 import AccountSettings from './components/accounts/AccountSettings.vue'
 import EmailChangeConfirmation from './components/accounts/EmailChangeConfirmation.vue'
 import HistoryPage from './components/HistoryPage.vue'
@@ -161,6 +162,7 @@ const termsAccepted = ref(false)
 const authNotice = ref('')
 const screen = ref('graph'), explorationId = ref(null), visitPosition = ref(0)
 const accountSection = ref('overview')
+const accountGameId = ref(null)
 const accountSettingsWorking = ref(false)
 
 function updateAccountUser(data) {
@@ -254,6 +256,7 @@ function navigateAccount(section) {
   ++historyVersion
   historyBusy.value = false
 
+  accountGameId.value = null
   accountSection.value = section
   screen.value = 'account'
 
@@ -277,6 +280,17 @@ function leaveAccount() {
   if (screen.value === 'graph') {
     nextTick(loadWindow)
   }
+}
+
+function openAccountGame(game) {
+  if (
+    blocked.value ||
+    pendingVisit.value ||
+    !user.value
+  ) return
+
+  navigateAccount('games')
+  accountGameId.value = game.id
 }
 
 async function openAccountExploration(item) {
@@ -734,6 +748,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
         :blocked="blocked || !!pendingVisit"
         @navigate="navigateAccount"
         @open-exploration="openAccountExploration"
+        @open-game="openAccountGame"
         @home="goHome"
         @play="showGames"
       />
@@ -766,33 +781,13 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
         @login="openAuth"
       />
 
-      <section
+      <AccountGames
         v-else-if="accountSection === 'games'"
-        class="account-standard-page"
-      >
-        <header class="account-page-heading">
-          <h1 class="wiki-page-title">Mes parties</h1>
-          <p class="wiki-description">
-            Retrouvez les défis auxquels vous avez participé.
-          </p>
-        </header>
-
-        <div class="account-unavailable">
-          <p class="wiki-muted">
-            L’historique des parties sera disponible
-            prochainement.
-          </p>
-
-          <button
-            class="wiki-button wiki-button--primary"
-            type="button"
-            :disabled="blocked"
-            @click="showGames"
-          >
-            Accéder aux jeux
-          </button>
-        </div>
-      </section>
+        :key="user.id"
+        :initial-game-id="accountGameId"
+        :blocked="blocked || !!pendingVisit"
+        @play="showGames"
+      />
 
       <AccountSettings
         v-else-if="accountSection === 'settings'"

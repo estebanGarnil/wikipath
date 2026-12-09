@@ -33,7 +33,7 @@ ACTIVITY_ROUTES = {
     "games:duel-join": {"POST"},
     "games:duel-detail": {"GET"},
     "games:duel-ready": {"POST"},
-    "games:duel-move": {"POST"},
+    "games:duel-moves": {"POST"},
     "games:duel-abandon": {"POST"},
 
     "accounts:settings": {"GET"},
@@ -43,6 +43,12 @@ ACTIVITY_ROUTES = {
 
     "accounts:change-password": {"POST"},
     "accounts:revoke-other-sessions": {"POST"},
+
+    "accounts:export-personal-data": {"POST"},
+
+    "games:history": {"GET"},
+    "games:history-detail": {"GET"},
+    "games:history-moves": {"GET"},
 }
 
 

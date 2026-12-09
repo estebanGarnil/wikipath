@@ -1,0 +1,355 @@
+
+/* Wikipath — Historique des parties */
+
+.game-history-metrics {
+  display: grid;
+  grid-template-columns: repeat(
+    3,
+    minmax(0, 1fr)
+  );
+
+  gap: 24px;
+  margin: 32px 0 40px;
+}
+
+.game-history-metrics dt {
+  margin-bottom: 8px;
+
+  color: var(--wiki-color-muted, #54595d);
+
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.game-history-metrics dd {
+  margin: 0;
+
+  font: 400 clamp(23px, 2.5vw, 34px)/1.3
+    var(--wiki-font-heading, Georgia, serif);
+
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Filtres */
+
+.game-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 16px;
+
+  border-bottom: 1px solid
+    var(--wiki-color-border, #c8ccd1);
+}
+
+.game-history-toolbar > .wiki-link {
+  font-size: 13px;
+}
+
+.game-history-filters {
+  display: flex;
+  gap: 24px;
+}
+
+.game-history-filters button {
+  min-height: 44px;
+  padding: 10px 0;
+
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+
+  background: transparent;
+
+  color: var(--wiki-color-muted, #54595d);
+
+  font-size: 14px;
+}
+
+.game-history-filters button[aria-pressed="true"] {
+  border-bottom-color:
+    var(--wiki-color-link, #0645ad);
+
+  color: var(--wiki-color-link, #0645ad);
+}
+
+.game-history-filters button:hover:not(:disabled) {
+  color: var(--wiki-color-link, #0645ad);
+  background: transparent;
+}
+
+/* Liste */
+
+.game-history-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.game-history-list li {
+  border-bottom: 1px solid #eaecf0;
+}
+
+.game-history-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(130px, 200px)
+    auto;
+
+  align-items: center;
+  gap: 24px;
+
+  width: 100%;
+  min-height: 96px;
+
+  padding: 18px 0;
+
+  border: 0;
+  border-radius: 0;
+
+  background: transparent;
+  text-align: left;
+}
+
+.game-history-row:hover:not(:disabled) {
+  background: #f8f9fa;
+}
+
+.game-history-main {
+  min-width: 0;
+}
+
+.game-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  margin: 0 0 8px;
+
+  font-size: 12px;
+  color: var(--wiki-color-muted, #54595d);
+}
+
+.game-history-route {
+  margin: 0;
+
+  color: var(--wiki-color-link, #0645ad);
+
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.game-history-row:hover:not(:disabled)
+.game-history-route {
+  text-decoration: underline;
+}
+
+.game-history-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+
+  font-size: 13px;
+}
+
+.game-result-label {
+  font-weight: 500;
+}
+
+.game-result-label.is-success,
+.game-detail-result.is-success {
+  color: #26734d;
+}
+
+.game-result-label.is-failure,
+.game-detail-result.is-failure {
+  color: #b32424;
+}
+
+.game-result-label.is-neutral,
+.game-detail-result.is-neutral {
+  color: #54595d;
+}
+
+.game-history-time,
+.game-history-moves {
+  color: var(--wiki-color-muted, #54595d);
+
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-history-action {
+  color: var(--wiki-color-link, #0645ad);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.game-history-more {
+  margin-top: 24px;
+}
+
+.game-history-note {
+  margin-top: 24px;
+  line-height: 1.6;
+}
+
+/* Variante compacte */
+
+.game-history-list.is-compact
+.game-history-row {
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(110px, 180px);
+
+  min-height: 72px;
+  padding: 14px 0;
+}
+
+.game-history-list.is-compact
+.game-history-route {
+  font-size: 15px;
+}
+
+/* Détail d'une partie */
+
+.game-detail-heading {
+  margin-top: 24px;
+}
+
+.game-detail-heading h1 {
+  overflow-wrap: anywhere;
+}
+
+.game-detail-result {
+  margin: 20px 0 12px;
+
+  font-size: 18px;
+  font-weight: 500;
+}
+
+/* Historique chronologique */
+
+.game-move-list {
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-move {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+
+  position: relative;
+
+  min-height: 64px;
+
+  padding: 0 0 18px;
+}
+
+.game-move:not(:last-child)::after {
+  position: absolute;
+
+  top: 28px;
+  bottom: 0;
+  left: 13px;
+
+  width: 1px;
+  background: #c8ccd1;
+
+  content: "";
+}
+
+.game-move-position {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 28px;
+
+  min-height: 28px;
+
+  border: 1px solid #a2a9b1;
+  border-radius: 50%;
+
+  background: #fff;
+  color: #54595d;
+
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-move-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  min-width: 0;
+  padding-top: 3px;
+}
+
+.game-move-title {
+  color: #202122;
+
+  font-size: 15px;
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+.game-move-description {
+  color: #54595d;
+  font-size: 12px;
+}
+
+/* Mobile */
+
+@media (max-width: 650px) {
+  .game-history-metrics {
+    gap: 12px;
+    margin: 24px 0 28px;
+  }
+
+  .game-history-metrics dt {
+    font-size: 12px;
+  }
+
+  .game-history-metrics dd {
+    font-size: 24px;
+  }
+
+  .game-history-row,
+  .game-history-list.is-compact
+  .game-history-row {
+    grid-template-columns: 1fr;
+
+    gap: 10px;
+    padding: 16px 0;
+  }
+
+  .game-history-result {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+
+    gap: 8px 16px;
+  }
+
+  .game-history-action {
+    display: none;
+  }
+
+  .game-history-filters {
+    gap: 18px;
+  }
+
+  .game-history-meta {
+    font-size: 11px;
+  }
+}

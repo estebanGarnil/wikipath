@@ -9,6 +9,7 @@ import {
 
 import { api } from '../../lib/api.js'
 import AccountSecurity from './settings/AccountSecurity.vue'
+import AccountPersonalData from './settings/AccountPersonalData.vue'
 
 const props = defineProps({
   user: {
@@ -389,13 +390,20 @@ onBeforeUnmount(() => {
       </button>
     </section>
 
+    <AccountPersonalData
+      v-if="account"
+      :blocked="blocked || formBusy"
+      @working="emit('working', $event)"
+    />
+
     <dialog
       ref="dialog"
       class="settings-dialog"
       aria-labelledby="settings-dialog-title"
       @cancel.prevent="closeDialog()"
     >
-      <header class="settings-dialog-heading">
+
+    <header class="settings-dialog-heading">
         <h2 id="settings-dialog-title">
           {{
             mode === 'username'

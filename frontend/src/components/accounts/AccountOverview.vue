@@ -8,6 +8,7 @@ import {
 } from 'vue'
 
 import { api } from '../../lib/api.js'
+import RecentGames from './games/RecentGames.vue'
 
 const props = defineProps({
   user: {
@@ -23,6 +24,7 @@ const props = defineProps({
 const emit = defineEmits([
   'navigate',
   'open-exploration',
+  'open-game',
   'home',
   'play',
 ])
@@ -382,6 +384,14 @@ onBeforeUnmount(() => {
         </li>
       </ul>
     </section>
+
+    <RecentGames
+      :key="user.id"
+      :blocked="blocked"
+      @open="emit('open-game', $event)"
+      @all="emit('navigate', 'games')"
+      @play="emit('play')"
+    />
 
     <section
       class="account-section"
