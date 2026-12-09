@@ -713,20 +713,210 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <span v-if="screen === 'statistics'" class="game-header-label">Statistiques</span>
       <span v-if="screen === 'games'" class="game-header-label" :title="gameHeaderLabel">{{ gameHeaderLabel }}</span>
       <button v-if="screen === 'games' && gameMode" type="button" class="wiki-link game-header-menu" :disabled="gameNavigationLocked || blocked" @click="returnToGameMenu">Modes de jeu</button>
-      <nav ref="accountMenu" class="account-actions" aria-label="Compte" @keydown.esc.stop.prevent="closeAccountMenu">
+      <nav
+        ref="accountMenu"
+        class="account-actions"
+        aria-label="Compte"
+        @keydown.esc.stop.prevent="closeAccountMenu"
+      >
         <template v-if="user">
-          <button ref="accountToggle" class="account-toggle" :aria-label="'Compte de ' + user.username" :disabled="blocked" :aria-expanded="accountMenuOpen" aria-controls="account-dropdown" @click="accountMenuOpen = !accountMenuOpen">
-            <svg class="mobile-account-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="account-username" :title="user.username">{{ user.username }}</span>
+
+          <button
+            ref="accountToggle"
+            type="button"
+            class="account-toggle"
+            :class="{ 'is-open': accountMenuOpen }"
+            :aria-label="'Compte de ' + user.username"
+            :disabled="blocked"
+            :aria-expanded="accountMenuOpen"
+            :aria-controls="accountMenuOpen ? 'account-dropdown' : undefined"
+            @click="accountMenuOpen = !accountMenuOpen"
+          >
+            <svg
+              class="account-toggle-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8" r="4"/>
+              <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+            </svg>
+
+            <span
+              class="account-username"
+              :title="user.username"
+            >
+              {{ user.username }}
+            </span>
           </button>
-          <div v-if="accountMenuOpen" id="account-dropdown" class="account-dropdown">
-            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showAccount()">Mon espace personnel</button>
-            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showGames">Jouer</button>
-            <button :disabled="blocked || gameNavigationLocked" @click="closeAccountMenu(); pendingVisit ? showHistory() : showAccount('explorations')">Mes explorations</button>
-            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="showAccount('statistics')">Mes statistiques</button>
-            <button :disabled="blocked || !!pendingVisit || gameNavigationLocked" @click="closeAccountMenu(); signOut()">Se déconnecter</button>
+
+          <div
+            v-if="accountMenuOpen"
+            id="account-dropdown"
+            class="account-dropdown account-dropdown--refined"
+          >
+
+            <div class="account-dropdown-heading">
+              <span class="account-dropdown-username">
+                {{ user.username }}
+              </span>
+
+              <span class="account-dropdown-caption">
+                Compte personnel
+              </span>
+            </div>
+
+            <div class="account-dropdown-group">
+
+              <button
+                type="button"
+                :class="{
+                  'is-current':
+                    screen === 'account' &&
+                    accountSection === 'overview'
+                }"
+                :disabled="blocked || !!pendingVisit || gameNavigationLocked"
+                @click="showAccount()"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4"/>
+                  <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+                </svg>
+
+                <span>Mon espace personnel</span>
+              </button>
+
+              <button
+                type="button"
+                :disabled="blocked || !!pendingVisit || gameNavigationLocked"
+                @click="showGames"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 7h10a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-3-3h-4l-3 3a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3Z"/>
+                  <path d="M7 10v5m-2.5-2.5h5"/>
+                  <path d="M16 11h.01M19 14h.01"/>
+                </svg>
+
+                <span>Jouer</span>
+              </button>
+
+            </div>
+
+            <div class="account-dropdown-group">
+
+              <button
+                type="button"
+                :class="{
+                  'is-current':
+                    screen === 'account' &&
+                    accountSection === 'explorations'
+                }"
+                :disabled="blocked || gameNavigationLocked"
+                @click="
+                  closeAccountMenu();
+                  pendingVisit
+                    ? showHistory()
+                    : showAccount('explorations')
+                "
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>
+                </svg>
+
+                <span>Mes explorations</span>
+              </button>
+
+              <button
+                type="button"
+                :class="{
+                  'is-current':
+                    screen === 'account' &&
+                    accountSection === 'games'
+                }"
+                :disabled="blocked || !!pendingVisit || gameNavigationLocked"
+                @click="showAccount('games')"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 22V3m0 1c5-5 9 5 15 0v12c-6 5-10-5-15 0"/>
+                </svg>
+
+                <span>Mes parties</span>
+              </button>
+
+              <button
+                type="button"
+                :class="{
+                  'is-current':
+                    screen === 'account' &&
+                    accountSection === 'statistics'
+                }"
+                :disabled="blocked || !!pendingVisit || gameNavigationLocked"
+                @click="showAccount('statistics')"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 3v17h17M8 16v-5m5 5V7m5 9V4"/>
+                </svg>
+
+                <span>Mes statistiques</span>
+              </button>
+
+            </div>
+
+            <div class="account-dropdown-group">
+
+              <button
+                type="button"
+                :class="{
+                  'is-current':
+                    screen === 'account' &&
+                    accountSection === 'settings'
+                }"
+                :disabled="blocked || !!pendingVisit || gameNavigationLocked"
+                @click="showAccount('settings')"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h16"/>
+                  <circle cx="8" cy="6" r="2" fill="white"/>
+                  <circle cx="16" cy="12" r="2" fill="white"/>
+                  <circle cx="10" cy="18" r="2" fill="white"/>
+                </svg>
+
+                <span>Paramètres</span>
+              </button>
+
+            </div>
+
+            <div class="account-dropdown-group account-dropdown-footer">
+
+              <button
+                type="button"
+                :disabled="blocked || !!pendingVisit || gameNavigationLocked"
+                @click="closeAccountMenu(); signOut()"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/>
+                </svg>
+
+                <span>Se déconnecter</span>
+              </button>
+
+            </div>
+
           </div>
+
         </template>
-        <button v-else :disabled="!sessionReady || authBusy" @click="openAuth">{{ sessionReady ? 'Se connecter' : 'Connexion…' }}</button>
+
+        <button
+          v-else
+          type="button"
+          :disabled="!sessionReady || authBusy"
+          @click="openAuth"
+        >
+          {{ sessionReady ? 'Se connecter' : 'Connexion…' }}
+        </button>
       </nav>
     </header>
     <div v-if="accountError" class="app-notice" role="alert">{{ accountError }} <button @click="loadSession">Réessayer</button></div>
