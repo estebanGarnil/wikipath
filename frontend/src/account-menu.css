@@ -12,7 +12,6 @@
   align-items: center;
   justify-content: center;
 
-  gap: 9px;
   min-height: 38px;
   max-width: 220px;
 
@@ -36,12 +35,10 @@
 }
 
 .account-toggle-icon {
-  display: block;
+  display: none;
 
-  width: 19px;
-  height: 19px;
-
-  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
 
   color: #54595d;
 }
@@ -71,7 +68,7 @@
 
   box-sizing: border-box;
 
-  width: 254px;
+  width: 234px;
   min-width: 0;
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 100px);
@@ -85,17 +82,17 @@
   border-radius: 0;
 
   background: #fff;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 6%);
 }
 
-/* Identité de l'utilisateur */
+/* Identité */
 
 .account-dropdown-heading {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 
-  padding: 15px 16px;
+  padding: 14px 16px;
 
   border-bottom: 1px solid #c8ccd1;
 
@@ -117,7 +114,7 @@
   font-size: 12px;
 }
 
-/* Groupes de navigation */
+/* Groupes */
 
 .account-dropdown-group {
   padding: 5px 0;
@@ -127,19 +124,16 @@
   border-top: 1px solid #eaecf0;
 }
 
-/* Entrées */
+/* Entrées du menu */
 
 .app-shell .account-dropdown--refined
 .account-dropdown-group > button {
-  display: flex;
-  align-items: center;
-
-  gap: 12px;
+  display: block;
 
   width: 100%;
-  min-height: 40px;
+  min-height: 38px;
 
-  padding: 10px 15px;
+  padding: 10px 14px;
 
   border: 0;
   border-left: 2px solid transparent;
@@ -153,23 +147,6 @@
   line-height: 1.45;
 
   text-align: left;
-}
-
-.account-dropdown-group > button > svg {
-  flex: 0 0 18px;
-
-  width: 18px;
-  height: 18px;
-
-  fill: none;
-  stroke: #54595d;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.account-dropdown-group > button > span {
-  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -184,14 +161,9 @@
 .app-shell .account-dropdown--refined
 .account-dropdown-group > button.is-current {
   border-left-color: #0645ad;
+
   background: #eaecf0;
-
   font-weight: 600;
-}
-
-.app-shell .account-dropdown--refined
-.account-dropdown-group > button.is-current > svg {
-  stroke: #0645ad;
 }
 
 /* Navigation au clavier */
@@ -242,13 +214,12 @@
   }
 
   .account-toggle-icon {
-    width: 22px;
-    height: 22px;
+    display: block;
   }
 
   .app-shell .account-actions
   .account-dropdown--refined {
-    width: 254px;
+    width: 234px;
     max-width: calc(100vw - 24px);
   }
 

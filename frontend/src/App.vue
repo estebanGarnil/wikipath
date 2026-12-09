@@ -713,6 +713,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
       <span v-if="screen === 'statistics'" class="game-header-label">Statistiques</span>
       <span v-if="screen === 'games'" class="game-header-label" :title="gameHeaderLabel">{{ gameHeaderLabel }}</span>
       <button v-if="screen === 'games' && gameMode" type="button" class="wiki-link game-header-menu" :disabled="gameNavigationLocked || blocked" @click="returnToGameMenu">Modes de jeu</button>
+
       <nav
         ref="accountMenu"
         class="account-actions"
@@ -780,12 +781,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
                 :disabled="blocked || !!pendingVisit || gameNavigationLocked"
                 @click="showAccount()"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="8" r="4"/>
-                  <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
-                </svg>
-
-                <span>Mon espace personnel</span>
+                Mon espace personnel
               </button>
 
               <button
@@ -793,13 +789,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
                 :disabled="blocked || !!pendingVisit || gameNavigationLocked"
                 @click="showGames"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M7 7h10a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-3-3h-4l-3 3a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3Z"/>
-                  <path d="M7 10v5m-2.5-2.5h5"/>
-                  <path d="M16 11h.01M19 14h.01"/>
-                </svg>
-
-                <span>Jouer</span>
+                Jouer
               </button>
 
             </div>
@@ -821,12 +811,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
                     : showAccount('explorations')
                 "
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9"/>
-                  <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>
-                </svg>
-
-                <span>Mes explorations</span>
+                Mes explorations
               </button>
 
               <button
@@ -839,11 +824,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
                 :disabled="blocked || !!pendingVisit || gameNavigationLocked"
                 @click="showAccount('games')"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 22V3m0 1c5-5 9 5 15 0v12c-6 5-10-5-15 0"/>
-                </svg>
-
-                <span>Mes parties</span>
+                Mes parties
               </button>
 
               <button
@@ -856,11 +837,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
                 :disabled="blocked || !!pendingVisit || gameNavigationLocked"
                 @click="showAccount('statistics')"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 3v17h17M8 16v-5m5 5V7m5 9V4"/>
-                </svg>
-
-                <span>Mes statistiques</span>
+                Mes statistiques
               </button>
 
             </div>
@@ -877,14 +854,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
                 :disabled="blocked || !!pendingVisit || gameNavigationLocked"
                 @click="showAccount('settings')"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 6h16M4 12h16M4 18h16"/>
-                  <circle cx="8" cy="6" r="2" fill="white"/>
-                  <circle cx="16" cy="12" r="2" fill="white"/>
-                  <circle cx="10" cy="18" r="2" fill="white"/>
-                </svg>
-
-                <span>Paramètres</span>
+                Paramètres
               </button>
 
             </div>
@@ -896,11 +866,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
                 :disabled="blocked || !!pendingVisit || gameNavigationLocked"
                 @click="closeAccountMenu(); signOut()"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/>
-                </svg>
-
-                <span>Se déconnecter</span>
+                Se déconnecter
               </button>
 
             </div>
@@ -918,6 +884,7 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
           {{ sessionReady ? 'Se connecter' : 'Connexion…' }}
         </button>
       </nav>
+
     </header>
     <div v-if="accountError" class="app-notice" role="alert">{{ accountError }} <button @click="loadSession">Réessayer</button></div>
     <div v-if="saveError" class="app-notice" role="alert">{{ saveError }} <template v-if="pendingVisit"><button :disabled="saving" @click="retryVisit">Réessayer l’enregistrement</button><button :disabled="saving" @click="showHistory">Ouvrir l’historique pour reprendre</button><button :disabled="saving" @click="openAuth">Se reconnecter</button></template></div>
