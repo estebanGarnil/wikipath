@@ -18,6 +18,11 @@ from .settings_views import (
     ConfirmEmailChangeView,
 )
 
+from .personal_data_views import (
+    PersonalDataExportView,
+    DeleteAccountView,
+)
+
 from .views import (
     CsrfView,
     LoginView,
@@ -97,5 +102,17 @@ urlpatterns = [
         "settings/sessions/revoke/",
         RevokeOtherSessionsView.as_view(),
         name="revoke-other-sessions",
+    ),
+
+    path(
+        "settings/data/export/",
+        PersonalDataExportView.as_view(),
+        name="export-personal-data",
+    ),
+
+    path(
+        "settings/delete/",
+        DeleteAccountView.as_view(),
+        name="delete-account",
     ),
 ]
