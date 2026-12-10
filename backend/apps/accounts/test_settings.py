@@ -67,15 +67,20 @@ class AccountSettingsTests(TestCase):
         )
 
     def request_email_change(self, email):
-        return self.client.post(
-            "/api/auth/settings/email/",
-            {
-                "email": email,
-                "current_password": self.password,
-            },
-            format="json",
-        )
 
+        with self.captureOnCommitCallbacks(execute=True):
+
+            response = self.client.post(
+                "/api/auth/settings/email/",
+                {
+                    "email": email,
+                    "current_password": self.password,
+                },
+                format="json",
+            )
+
+        return response
+    
     def make_token(self, email="new@example.com"):
         self.user.refresh_from_db()
 

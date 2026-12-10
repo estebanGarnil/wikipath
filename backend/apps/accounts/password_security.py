@@ -2,11 +2,7 @@
 import logging
 
 from django.conf import settings
-from django.contrib.auth import (
-    HASH_SESSION_KEY,
-    get_user_model,
-    update_session_auth_hash,
-)
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import (
     validate_password,
 )
@@ -14,8 +10,6 @@ from django.core.exceptions import (
     ValidationError as DjangoValidationError,
 )
 from django.db import transaction
-from django.utils import timezone
-from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -26,7 +20,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .emails import send_account_email
-from .models import UserProfile
 from .settings_serializers import (
     ChangePasswordSerializer,
     CurrentPasswordSerializer,
@@ -38,9 +31,13 @@ from .settings_views import (
     protected_account,
     too_many_attempts,
 )
+from .account_access import (
+    lock_session_account,
+    mark_account_activity,
+    password_matches,
+)
 
 
-User = get_user_model()
 logger = logging.getLogger(__name__)
 
 
@@ -115,104 +112,88 @@ def unavailable_account():
     }, status=403)
 
 
+
 def change_credentials(request, data, action):
+
+    if action not in ("password", "sessions"):
+
+        raise ValueError(
+            "Action de sécurité inconnue."
+        )
+
     if protected_account(request.user):
         return unavailable_account()
 
     if not modification_limit(request.user):
         return too_many_attempts()
 
-    try:
-        with transaction.atomic():
-            user = (
-                User.objects
-                .select_for_update()
-                .get(
-                    pk=request.user.pk,
-                    is_active=True,
-                )
-            )
+    with transaction.atomic():
 
-            profile = (
-                UserProfile.objects
-                .select_for_update()
-                .get(user=user)
-            )
-
-            if (
-                protected_account(user)
-                or not profile.email_is_verified
-            ):
-                return unavailable_account()
-
-            session_hash = request.session.get(
-                HASH_SESSION_KEY,
-                "",
-            )
-
-            # Revérifier la session sous verrou.
-            # Une autre requête a pu modifier le mot
-            # de passe depuis l'authentification initiale.
-            if not constant_time_compare(
-                session_hash,
-                user.get_session_auth_hash(),
-            ):
-                return unavailable_account()
-
-            if not user.check_password(
-                data["current_password"]
-            ):
-                return incorrect_password()
-
-            if action == "password":
-                password = data["new_password"]
-
-                try:
-                    validate_password(
-                        password,
-                        user=user,
-                    )
-
-                except DjangoValidationError as exc:
-                    return Response({
-                        "new_password": list(exc.messages),
-                    }, status=400)
-
-            else:
-                # Même mot de passe, nouveau sel.
-                password = data["current_password"]
-
-            user.set_password(password)
-            user.save(update_fields=["password"])
-
-            profile.last_activity_at = timezone.now()
-            profile.inactivity_warning_sent_at = None
-
-            profile.save(update_fields=[
-                "last_activity_at",
-                "inactivity_warning_sent_at",
-            ])
-
-        # La session courante reçoit le nouveau hash
-        # et une nouvelle clé de session.
-        update_session_auth_hash(request, user)
-
-        transaction.on_commit(
-            lambda: notify_security_change(user, action)
+        user, profile = lock_session_account(
+            request,
         )
 
-    except (
-        User.DoesNotExist,
-        UserProfile.DoesNotExist,
-    ):
-        return unavailable_account()
+        if not password_matches(
+            user,
+            data["current_password"],
+        ):
+            return incorrect_password()
+
+        if action == "password":
+
+            password = data["new_password"]
+
+            try:
+
+                validate_password(
+                    password,
+                    user=user,
+                )
+
+            except DjangoValidationError as exc:
+
+                return Response({
+                    "new_password": list(exc.messages),
+                }, status=400)
+
+        else:
+
+            # Nouveau sel pour invalider les autres
+            # sessions, sans changer le mot de passe.
+
+            password = data["current_password"]
+
+        user.set_password(password)
+
+        user.save(update_fields=[
+            "password",
+        ])
+
+        mark_account_activity(profile)
+
+        # La session courante reçoit le nouveau hash.
+
+        update_session_auth_hash(
+            request,
+            user,
+        )
+
+        transaction.on_commit(
+            lambda: notify_security_change(
+                user,
+                action,
+            )
+        )
 
     if action == "password":
+
         detail = (
             "Votre mot de passe a été modifié. "
             "Vos autres sessions ont été invalidées."
         )
+
     else:
+
         detail = (
             "Vos autres sessions ont été invalidées. "
             "Vous restez connecté sur cet appareil."

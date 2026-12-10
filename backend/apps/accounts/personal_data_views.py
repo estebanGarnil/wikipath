@@ -1,13 +1,8 @@
 
-from django.contrib.auth import (
-    HASH_SESSION_KEY,
-    get_user_model,
-    logout,
-)
+from django.contrib.auth import logout
 from django.db import transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
-from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -18,7 +13,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import UserProfile
+from .account_access import (
+    lock_session_account,
+    mark_account_activity,
+    password_matches,
+    protected_account,
+)
 
 from .personal_data import (
     ActiveGamesError,
@@ -36,12 +36,8 @@ from .settings_views import (
     AccountModificationThrottle,
     incorrect_password,
     modification_limit,
-    protected_account,
     too_many_attempts,
 )
-
-
-User = get_user_model()
 
 
 class DeleteAccountSerializer(CurrentPasswordSerializer):
@@ -52,7 +48,9 @@ class DeleteAccountSerializer(CurrentPasswordSerializer):
     )
 
     def validate_confirmation(self, value):
+
         if value != "SUPPRIMER":
+
             raise serializers.ValidationError(
                 "Saisissez SUPPRIMER pour confirmer."
             )
@@ -60,14 +58,8 @@ class DeleteAccountSerializer(CurrentPasswordSerializer):
         return value
 
 
-def session_matches(request, user):
-    return constant_time_compare(
-        request.session.get(HASH_SESSION_KEY, ""),
-        user.get_session_auth_hash(),
-    )
-
-
 def unavailable_account():
+
     return Response({
         "detail": (
             "Cette opération est indisponible "
@@ -85,6 +77,7 @@ class PersonalDataExportView(APIView):
     throttle_classes = [AccountModificationThrottle]
 
     def post(self, request):
+
         serializer = CurrentPasswordSerializer(
             data=request.data,
         )
@@ -94,19 +87,19 @@ class PersonalDataExportView(APIView):
         if not modification_limit(request.user):
             return too_many_attempts()
 
-        try:
-            user = User.objects.select_related(
-                "profile",
-            ).get(
-                pk=request.user.pk,
-                is_active=True,
+        with transaction.atomic():
+
+            user, profile = lock_session_account(
+                request,
+                allow_protected=True,
+                require_verified=False,
             )
 
-            if not session_matches(request, user):
-                return unavailable_account()
-
-            if not user.check_password(
-                serializer.validated_data["current_password"]
+            if not password_matches(
+                user,
+                serializer.validated_data[
+                    "current_password"
+                ],
             ):
                 return incorrect_password()
 
@@ -118,13 +111,9 @@ class PersonalDataExportView(APIView):
             ):
                 return too_many_attempts()
 
-            data = export_personal_data(user)
+            mark_account_activity(profile)
 
-        except (
-            User.DoesNotExist,
-            UserProfile.DoesNotExist,
-        ):
-            return unavailable_account()
+            data = export_personal_data(user)
 
         response = JsonResponse(
             data,
@@ -154,6 +143,7 @@ class DeleteAccountView(APIView):
     throttle_classes = [AccountModificationThrottle]
 
     def post(self, request):
+
         serializer = DeleteAccountSerializer(
             data=request.data,
         )
@@ -167,40 +157,29 @@ class DeleteAccountView(APIView):
             return too_many_attempts()
 
         try:
+
             with transaction.atomic():
 
-                user = User.objects.select_for_update().get(
-                    pk=request.user.pk,
-                    is_active=True,
+                user, profile = lock_session_account(
+                    request,
+                    require_verified=False,
                 )
 
-                UserProfile.objects.select_for_update().get(
-                    user=user,
-                )
-
-                if protected_account(user):
-                    return unavailable_account()
-
-                if not session_matches(request, user):
-                    return unavailable_account()
-
-                if not user.check_password(
-                    serializer.validated_data["current_password"]
+                if not password_matches(
+                    user,
+                    serializer.validated_data[
+                        "current_password"
+                    ],
                 ):
                     return incorrect_password()
 
                 delete_personal_data(user)
 
         except ActiveGamesError as exc:
+
             return Response({
                 "detail": str(exc),
             }, status=409)
-
-        except (
-            User.DoesNotExist,
-            UserProfile.DoesNotExist,
-        ):
-            return unavailable_account()
 
         logout(request)
 
@@ -209,5 +188,7 @@ class DeleteAccountView(APIView):
             "authenticated": False,
             "user": None,
             "csrf_token": get_token(request),
-            "detail": "Votre compte a été supprimé.",
+            "detail": (
+                "Votre compte a été supprimé."
+            ),
         })

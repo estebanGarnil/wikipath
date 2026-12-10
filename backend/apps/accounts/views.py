@@ -1,6 +1,5 @@
 
 from django.contrib.auth import (
-    authenticate,
     get_user_model,
     login,
     logout,
@@ -43,6 +42,10 @@ from .security import (
     allow_login_attempt,
     reserve_cooldown,
     window_remaining,
+)
+from .account_access import (
+    lock_account,
+    mark_account_activity,
 )
 
 from .throttles import get_client_ip
@@ -265,34 +268,54 @@ class ResendVerificationView(APIView):
 
 
 
+
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
+
     authentication_classes = [SessionAuthentication]
     permission_classes = [AllowAny]
     throttle_classes = [LoginThrottle]
 
     def post(self, request):
-        serializer = LoginSerializer(data=request.data)
+
+        serializer = LoginSerializer(
+            data=request.data,
+        )
+
         serializer.is_valid(raise_exception=True)
 
-        identifier = serializer.validated_data["identifier"]
-        password = serializer.validated_data["password"]
+        identifier = serializer.validated_data[
+            "identifier"
+        ]
 
-        accounts = User.objects.select_related("profile")
+        password = serializer.validated_data[
+            "password"
+        ]
 
         if "@" in identifier:
-            account = accounts.filter(
-                email__iexact=identifier,
-            ).first()
+
+            lookup = {
+                "email__iexact": identifier,
+            }
+
         else:
-            account = accounts.filter(
-                username=User.normalize_username(identifier),
-            ).first()
+
+            lookup = {
+                "username": User.normalize_username(
+                    identifier,
+                ),
+            }
+
+        account_id = (
+            User.objects.filter(**lookup)
+            .values_list("pk", flat=True)
+            .first()
+        )
 
         identity = (
-            f"user:{account.pk}"
-            if account is not None
+            f"user:{account_id}"
+            if account_id is not None
             else f"unknown:{identifier.lower()}"
         )
 
@@ -317,72 +340,133 @@ class LoginView(APIView):
                     ),
                 },
             )
+
         invalid_response = {
             "detail": (
-                "Identifiants incorrects ou compte non activé."
+                "Identifiants incorrects "
+                "ou compte non activé."
             ),
         }
 
-        if account is None:
-            # Effectuer un hachage même si le compte est inconnu
-            # afin de réduire les différences de temps de réponse.
+        if account_id is None:
+
             make_password(password)
-            return Response(invalid_response, status=400)
 
-        profile = getattr(account, "profile", None)
-
-        if not account.check_password(password):
-            return Response(invalid_response, status=400)
-
-        if not account.is_active:
-            pending_verification = (
-                profile is not None
-                and bool(account.email)
-                and profile.terms_accepted_at is not None
-                and profile.email_verified_at is None
-                and not account.is_staff
-                and not account.is_superuser
+            return Response(
+                invalid_response,
+                status=400,
             )
 
-            if pending_verification:
-                return Response({
-                    "detail": (
-                        "Vous devez confirmer votre adresse "
-                        "e-mail avant de vous connecter."
+        try:
+
+            with transaction.atomic():
+
+                user, profile = lock_account(
+                    account_id,
+                )
+
+                # Le pseudonyme ou l'adresse a pu
+                # changer depuis la recherche initiale.
+
+                if "@" in identifier:
+
+                    identifier_matches = (
+                        user.email.strip().lower()
+                        == identifier.strip().lower()
+                    )
+
+                else:
+
+                    identifier_matches = (
+                        user.get_username()
+                        == User.normalize_username(
+                            identifier,
+                        )
+                    )
+
+                if not identifier_matches:
+
+                    make_password(password)
+
+                    return Response(
+                        invalid_response,
+                        status=400,
+                    )
+
+                # Une seule vérification du mot de passe.
+                # La mise à niveau éventuelle du hash
+                # intervient sous verrouillage.
+
+                if not user.check_password(password):
+
+                    return Response(
+                        invalid_response,
+                        status=400,
+                    )
+
+                if not user.is_active:
+
+                    pending_verification = (
+                        bool(user.email)
+                        and profile.terms_accepted_at is not None
+                        and profile.email_verified_at is None
+                        and not user.is_staff
+                        and not user.is_superuser
+                    )
+
+                    if pending_verification:
+
+                        return Response({
+                            "detail": (
+                                "Vous devez confirmer votre "
+                                "adresse e-mail avant de "
+                                "vous connecter."
+                            ),
+                            "verification_required": True,
+                            "email": user.email,
+                        }, status=403)
+
+                    return Response(
+                        invalid_response,
+                        status=400,
+                    )
+
+                if not profile.email_is_verified:
+
+                    return Response(
+                        invalid_response,
+                        status=400,
+                    )
+
+                login(
+                    request,
+                    user,
+                    backend=(
+                        "django.contrib.auth.backends."
+                        "ModelBackend"
                     ),
-                    "verification_required": True,
-                    "email": account.email,
-                }, status=403)
+                )
 
-            return Response(invalid_response, status=400)
+                mark_account_activity(profile)
 
-        if (
-            profile is None
-            or not profile.email_is_verified
+        except (
+            User.DoesNotExist,
+            UserProfile.DoesNotExist,
         ):
-            return Response(invalid_response, status=400)
 
-        user = authenticate(
-            request=request,
-            username=account.get_username(),
-            password=password,
-        )
+            make_password(password)
 
-        if user is None:
-            return Response(invalid_response, status=400)
-
-        login(request, user)
-
-        UserProfile.objects.filter(user=user).update(
-            last_activity_at=timezone.now(),
-            inactivity_warning_sent_at=None,
-        )
+            return Response(
+                invalid_response,
+                status=400,
+            )
 
         return Response({
             "authenticated": True,
             "user": serialize_user(user),
             "csrf_token": get_token(request),
         })
+
 
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")

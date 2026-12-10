@@ -29,7 +29,7 @@ from .throttles import (
     PasswordResetRequestThrottle,
     PasswordResetConfirmThrottle,
 )
-
+from .account_access import mark_account_activity
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -191,6 +191,7 @@ class PasswordResetConfirmView(APIView):
 
             user.set_password(data["password"])
             user.save(update_fields=["password"])
+            mark_account_activity(profile)
 
         return Response({
             "reset": True,
