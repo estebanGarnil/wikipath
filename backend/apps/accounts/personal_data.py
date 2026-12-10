@@ -25,6 +25,50 @@ class ActiveGamesError(Exception):
     pass
 
 
+def export_game_participations(user):
+    participations = list(
+        GameParticipant.objects.filter(
+            user=user,
+        ).order_by(
+            "joined_at",
+            "pk",
+        ).values(
+            "id",
+            "game_id",
+            "status",
+            "is_ready",
+            "current_page_id",
+            "current_page_title",
+            "move_count",
+            "elapsed_ms",
+            "joined_at",
+            "finished_at",
+            "game__mode",
+            "game__status",
+            "game__started_at",
+        )
+    )
+
+    for participation in participations:
+
+        mode = participation.pop("game__mode")
+        status = participation.pop("game__status")
+        started_at = participation.pop("game__started_at")
+
+        hidden_duel = (
+            mode == Game.Mode.DUEL
+            and (
+                status == Game.Status.WAITING
+                or started_at is None
+            )
+        )
+
+        if hidden_duel:
+            participation["current_page_id"] = None
+            participation["current_page_title"] = None
+
+    return participations
+
 def export_personal_data(user):
     profile = user.profile
 
@@ -128,22 +172,7 @@ def export_personal_data(user):
             )
         ),
 
-        "game_participations": list(
-            GameParticipant.objects.filter(
-                user=user,
-            ).order_by("joined_at", "pk").values(
-                "id",
-                "game_id",
-                "status",
-                "is_ready",
-                "current_page_id",
-                "current_page_title",
-                "move_count",
-                "elapsed_ms",
-                "joined_at",
-                "finished_at",
-            )
-        ),
+        "game_participations": export_game_participations(user),
 
         "game_moves": list(
             GameMove.objects.filter(

@@ -544,3 +544,55 @@ class PersonalDataTests(TestCase):
                 pk=self.user_id,
             ).exists()
         )
+
+
+
+    def test_export_hides_waiting_duel_challenge(self):
+        game = self.create_game(
+            mode=Game.Mode.DUEL,
+            status=Game.Status.WAITING,
+        )
+
+        response = self.export()
+
+        self.assertEqual(response.status_code, 200)
+
+        participation = next(
+            item
+            for item in response.json()["game_participations"]
+            if item["game_id"] == str(game.pk)
+        )
+
+        self.assertIsNone(participation["current_page_id"])
+        self.assertIsNone(participation["current_page_title"])
+
+    def test_export_preserves_solo_page(self):
+        game = self.create_game(
+            mode=Game.Mode.SOLO,
+            status=Game.Status.FINISHED,
+        )
+
+        participant = GameParticipant.objects.get(
+            game=game,
+            user=self.user,
+        )
+
+        response = self.export()
+
+        self.assertEqual(response.status_code, 200)
+
+        participation = next(
+            item
+            for item in response.json()["game_participations"]
+            if item["game_id"] == str(game.pk)
+        )
+
+        self.assertEqual(
+            participation["current_page_id"],
+            participant.current_page_id,
+        )
+
+        self.assertEqual(
+            participation["current_page_title"],
+            participant.current_page_title,
+        )

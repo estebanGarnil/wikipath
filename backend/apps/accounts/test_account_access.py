@@ -23,6 +23,7 @@ from rest_framework.test import APIClient
 
 from .account_access import (
     lock_account,
+    lock_active_actor,
     lock_session_account,
     mark_account_activity,
     password_matches,
@@ -422,3 +423,37 @@ class AccountAccessTests(TestCase):
             profile.user,
             user,
         )
+
+
+    def test_active_actor_can_write(self):
+        with transaction.atomic():
+            user, profile = lock_active_actor(self.user)
+
+        self.assertEqual(user.pk, self.user.pk)
+        self.assertEqual(profile.user_id, self.user.pk)
+
+    def test_deleted_actor_cannot_write(self):
+        User.objects.filter(pk=self.user.pk).delete()
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                lock_active_actor(self.user)
+
+    def test_disabled_actor_cannot_write(self):
+        User.objects.filter(
+            pk=self.user.pk,
+        ).update(is_active=False)
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                lock_active_actor(self.user)
+
+    def test_actor_with_stale_password_cannot_write(self):
+        current = User.objects.get(pk=self.user.pk)
+
+        current.set_password("New-secure-password-2027!")
+        current.save(update_fields=["password"])
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                lock_active_actor(self.user)

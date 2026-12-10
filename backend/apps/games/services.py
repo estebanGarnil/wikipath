@@ -9,7 +9,9 @@ from rest_framework.exceptions import APIException, NotFound
 
 from .models import Challenge, Game, GameMove, GameParticipant
 from apps.core.neo4j import read_query
-
+from apps.accounts.account_access import (
+    lock_active_actor,
+)
 
 class GameConflict(APIException):
     status_code = 409
@@ -35,10 +37,9 @@ def expire_solo(game, participant, now):
 
 
 @transaction.atomic
-@transaction.atomic
 def create_solo(*, user, game_id, challenge_id=None):
-    user_model = get_user_model()
-    user_model.objects.select_for_update().get(pk=user.pk)
+
+    user, _ = lock_active_actor(user)
 
     # Une requête répétée doit retrouver la même partie
     # et ne jamais provoquer un nouveau tirage.
@@ -281,6 +282,7 @@ def move_solo(
     kind="link",
     back_to_position=None,
 ):
+    user, _ = lock_active_actor(user)
     game = (
         Game.objects.select_for_update()
         .filter(
@@ -466,6 +468,7 @@ def move_solo(
 
 @transaction.atomic
 def abandon_solo(*, user, game_id):
+    user, _ = lock_active_actor(user)
     game = (
         Game.objects.select_for_update()
         .filter(

@@ -17,7 +17,12 @@ from .serializers import (
     LinkStatisticsQuerySerializer,
     LinkTraversalCreateSerializer,
 )
+from django.db import transaction
 
+from apps.accounts.account_access import (
+    lock_active_actor,
+    mark_account_activity,
+)
 
 class LinkStatisticsPagination(PageNumberPagination):
     page_size = 20
@@ -85,16 +90,32 @@ class LinkTraversalCreateView(GraphAPIView):
             })
 
         # La contrainte unique protège aussi les requêtes concurrentes.
-        event, created = LinkTraversal.objects.get_or_create(
-            user=request.user,
-            event_id=params["event_id"],
-            defaults={
-                "source_page_id": source_id,
-                "source_page_title": rows[0]["source_title"],
-                "target_page_id": target_id,
-                "target_page_title": rows[0]["target_title"],
-            },
-        )
+        with transaction.atomic():
+
+            user, profile = lock_active_actor(
+                request.user,
+            )
+
+            # Nouvelle vérification après acquisition du verrou.
+            source_visit = get_object_or_404(
+                ExplorationVisit,
+                pk=params["source_visit_id"],
+                exploration__user=user,
+            )
+
+            event, created = LinkTraversal.objects.get_or_create(
+                user=user,
+                event_id=params["event_id"],
+                defaults={
+                    "source_page_id": source_id,
+                    "source_page_title": rows[0]["source_title"],
+                    "target_page_id": target_id,
+                    "target_page_title": rows[0]["target_title"],
+                },
+            )
+
+            if created:
+                mark_account_activity(profile)
 
         return self.event_response(
             event,

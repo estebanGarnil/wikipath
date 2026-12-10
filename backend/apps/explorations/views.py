@@ -17,7 +17,10 @@ from .serializers import (
     ExplorationVisitCreateSerializer,
     ExplorationVisitSerializer,
 )
-
+from apps.accounts.account_access import (
+    lock_active_actor,
+    mark_account_activity,
+)
 
 class ExplorationPagination(PageNumberPagination):
     page_size = 20
@@ -52,8 +55,13 @@ class ExplorationListCreateView(GraphAPIView):
         )
 
         with transaction.atomic():
+
+            user, profile = lock_active_actor(
+                request.user,
+            )
+
             exploration = Exploration.objects.create(
-                user=request.user,
+                user=user,
                 start_page_id=page["page_id"],
                 start_page_title=page["title"],
             )
@@ -64,6 +72,8 @@ class ExplorationListCreateView(GraphAPIView):
                 page_id=page["page_id"],
                 page_title=page["title"],
             )
+
+            mark_account_activity(profile)
 
         return Response(
             ExplorationSerializer(exploration).data,
@@ -152,11 +162,15 @@ class ExplorationVisitsView(GraphAPIView):
         page = self.get_page_or_404(params["page_id"])
 
         with transaction.atomic():
-            # Sérialiser les ajouts concurrents.
+
+            user, profile = lock_active_actor(
+                request.user,
+            )
+
             exploration = get_object_or_404(
                 Exploration.objects.select_for_update(),
                 pk=exploration_id,
-                user=request.user,
+                user=user,
             )
 
             existing = exploration.visits.filter(
@@ -208,6 +222,8 @@ class ExplorationVisitsView(GraphAPIView):
             )
 
             exploration.save(update_fields=["updated_at"])
+
+            mark_account_activity(profile)
 
         return Response(
             ExplorationVisitSerializer(visit).data,

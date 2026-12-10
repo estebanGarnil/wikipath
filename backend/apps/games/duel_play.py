@@ -8,7 +8,9 @@ from .duel_services import room_payload, route_revealed
 from .models import Game, GameMove, GameParticipant
 from .serializers import GameParticipantSerializer
 from .services import GameConflict, get_current_path
-
+from apps.accounts.account_access import (
+    lock_active_actor,
+)
 
 def lock_duel(user, game_id):
     game = Game.objects.select_for_update().filter(pk=game_id, mode=Game.Mode.DUEL).first()
@@ -90,6 +92,7 @@ def get_duel_state(*, user, game_id):
 
 @transaction.atomic
 def move_duel(*, user, game_id, request_id, position, source_page_id, target_page_id, kind="link", back_to_position=None):
+    user, _ = lock_active_actor(user)
     game, participant = lock_duel(user, game_id)
     previous = participant.moves.filter(request_id=request_id).first()
     if previous is not None:
@@ -180,6 +183,7 @@ def move_duel(*, user, game_id, request_id, position, source_page_id, target_pag
 
 @transaction.atomic
 def abandon_duel(*, user, game_id):
+    user, _ = lock_active_actor(user)
     game, participant = lock_duel(user, game_id)
     now = timezone.now()
     if expire_duel(game, now):

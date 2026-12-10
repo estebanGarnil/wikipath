@@ -9,7 +9,9 @@ from rest_framework.exceptions import NotFound
 from .models import Challenge, Game, GameParticipant
 from .services import GameConflict
 from .duel_events import notify_room_after_commit
-
+from apps.accounts.account_access import (
+    lock_active_actor,
+)
 
 def route_revealed(game):
     return game.started_at is not None and game.status != Game.Status.WAITING
@@ -48,7 +50,7 @@ def room_payload(game):
 @transaction.atomic
 def create_duel(*, user, game_id, challenge_id=None):
     # L'ancien challenge_id est volontairement ignoré, y compris au réessai.
-    get_user_model().objects.select_for_update().get(pk=user.pk)
+    user, _ = lock_active_actor(user)
     existing = Game.objects.select_for_update().filter(pk=game_id).first()
     if existing is not None:
         if (
@@ -114,6 +116,9 @@ def create_duel(*, user, game_id, challenge_id=None):
 
 @transaction.atomic
 def join_duel(*, user, invite_code):
+
+    user, _ = lock_active_actor(user)
+
     game = (
         Game.objects.select_for_update()
         .filter(mode=Game.Mode.DUEL, invite_code=invite_code)
@@ -149,6 +154,9 @@ def get_duel_room(*, user, game_id):
 
 @transaction.atomic
 def set_duel_ready(*, user, game_id, is_ready):
+
+    user, _ = lock_active_actor(user)
+
     game = Game.objects.select_for_update().filter(pk=game_id, mode=Game.Mode.DUEL).first()
     if game is None:
         raise NotFound("Salon introuvable.")

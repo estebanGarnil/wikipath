@@ -155,3 +155,45 @@ def lock_session_account(
         )
 
     return user, profile
+
+
+def lock_active_actor(user):
+    """
+    Coordonne les écritures applicatives avec
+    la suppression et la modification des comptes.
+
+    Doit être appelé dans une transaction atomic(),
+    avant de verrouiller les ressources métier.
+    """
+
+    try:
+
+        current_user, profile = lock_account(
+            user.pk,
+        )
+
+    except (
+        User.DoesNotExist,
+        UserProfile.DoesNotExist,
+    ) as exc:
+
+        raise PermissionDenied(
+            "Compte indisponible."
+        ) from exc
+
+    if not current_user.is_active:
+
+        raise PermissionDenied(
+            "Compte indisponible."
+        )
+
+    if not constant_time_compare(
+        user.get_session_auth_hash(),
+        current_user.get_session_auth_hash(),
+    ):
+
+        raise PermissionDenied(
+            "Votre session n'est plus valide."
+        )
+
+    return current_user, profile

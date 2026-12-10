@@ -16,6 +16,10 @@ from .serializers import (
     PageStatisticsQuerySerializer,
     PageVisitCreateSerializer,
 )
+from apps.accounts.account_access import (
+    lock_active_actor,
+    mark_account_activity,
+)
 
 
 class PageStatisticsPagination(PageNumberPagination):
@@ -50,13 +54,21 @@ class PageVisitCreateView(GraphAPIView):
 
         # Le reçu et l'incrément sont validés ensemble.
         with transaction.atomic():
+
+            user, profile = lock_active_actor(
+                request.user,
+            )
+
             receipt, created = PageVisitReceipt.objects.get_or_create(
-                user=request.user,
+                user=user,
                 event_id=params["event_id"],
-                defaults={"page_id": page["page_id"]},
+                defaults={
+                    "page_id": page["page_id"],
+                },
             )
 
             if not created:
+
                 return self.receipt_response(
                     receipt,
                     params["page_id"],
@@ -64,7 +76,7 @@ class PageVisitCreateView(GraphAPIView):
                 )
 
             counter, _ = PageVisitCounter.objects.get_or_create(
-                user=request.user,
+                user=user,
                 page_id=page["page_id"],
                 defaults={
                     "page_title": page["title"],
@@ -72,11 +84,14 @@ class PageVisitCreateView(GraphAPIView):
                 },
             )
 
-            # Incrément en base pour préserver les visites concurrentes.
-            PageVisitCounter.objects.filter(pk=counter.pk).update(
+            PageVisitCounter.objects.filter(
+                pk=counter.pk,
+            ).update(
                 visits=F("visits") + 1,
                 page_title=page["title"],
             )
+
+            mark_account_activity(profile)
 
         return self.receipt_response(
             receipt,
