@@ -149,7 +149,9 @@ class EmailVerificationTests(TestCase):
     def test_registration_creates_inactive_user(self):
         response = self.register()
 
-        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.status_code, 202)
+        self.assertTrue(response.data["verification_required"])
+        self.assertNotIn("email_sent", response.data)
 
         user = User.objects.get(username="explorer")
 
@@ -173,28 +175,71 @@ class EmailVerificationTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_duplicate_email(self):
-        self.register()
+
+        first_response = self.register()
+
+        self.assertEqual(
+            first_response.status_code,
+            202,
+        )
 
         self.registration_data["username"] = "other"
-        self.registration_data["email"] = "EXPLORER@example.com"
 
-        response = self.register()
+        self.registration_data["email"] = (
+            "EXPLORER@example.com"
+        )
 
-        self.assertEqual(response.status_code, 400)
+        second_response = self.register()
 
+        self.assertEqual(
+            second_response.status_code,
+            202,
+        )
+
+        self.assertEqual(
+            first_response.data,
+            second_response.data,
+        )
+
+        self.assertEqual(
+            User.objects.count(),
+            1,
+        )
+
+        self.assertEqual(
+            len(mail.outbox),
+            1,
+        )
+    
     def test_inactive_user_cannot_login(self):
+
         self.register()
 
         response = self.client.post(
             "/api/auth/login/",
             {
-                "username": "explorer",
+                "identifier": "explorer",
                 "password": self.password,
             },
             format="json",
         )
 
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.status_code,
+            403,
+        )
+
+        self.assertTrue(
+            response.data["verification_required"],
+        )
+
+        session = self.client.get(
+            "/api/auth/me/",
+        )
+
+        self.assertFalse(
+            session.data["authenticated"],
+        )
 
     def test_activation(self):
         self.register()
@@ -288,14 +333,27 @@ class EmailVerificationTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_smtp_failure_preserves_account(self):
+
         with patch(
             "apps.accounts.views.try_send_verification_email",
             return_value=False,
         ):
+
             response = self.register()
 
-        self.assertEqual(response.status_code, 201)
-        self.assertFalse(response.data["email_sent"])
+        self.assertEqual(
+            response.status_code,
+            202,
+        )
+
+        self.assertTrue(
+            response.data["verification_required"],
+        )
+
+        self.assertNotIn(
+            "email_sent",
+            response.data,
+        )
 
         self.assertTrue(
             User.objects.filter(

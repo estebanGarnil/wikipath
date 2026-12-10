@@ -1169,12 +1169,17 @@ onBeforeUnmount(() => {window.removeEventListener('hashchange', syncLegalRoute);
 
           <template v-if="authMode === 'pending'">
             <p>
-              Consultez votre boîte de réception pour activer
-              votre compte. Pensez également à vérifier vos
-              courriers indésirables.
+              Si votre compte est en attente de vérification,
+              consultez votre boîte de réception ainsi que
+              vos courriers indésirables.
+            </p>
+
+            <p class="muted">
+              Vous pouvez demander un nouveau lien de vérification
+              ou revenir à la connexion si vous possédez déjà
+              un compte actif.
             </p>
           </template>
-
           <p v-if="authMode === 'forgot'" class="muted">
             Renseignez l’adresse e-mail associée à votre compte.
             Un lien de réinitialisation vous permettra de choisir

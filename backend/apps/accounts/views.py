@@ -1,4 +1,4 @@
-
+import logging
 from django.contrib.auth import (
     get_user_model,
     login,
@@ -47,12 +47,19 @@ from .account_access import (
     lock_account,
     mark_account_activity,
 )
-
+from .serializers import (
+    LoginSerializer,
+    RegisterSerializer,
+    RegistrationUnavailable,
+    ResendVerificationSerializer,
+    VerifyEmailSerializer,
+)
 from .throttles import get_client_ip
 from django.conf import settings
 
-User = get_user_model()
 
+User = get_user_model()
+logger = logging.getLogger(__name__)
 
 def serialize_user(user):
     return {
@@ -109,31 +116,75 @@ class MeView(APIView):
         })
 
 
+
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class RegisterView(APIView):
+
     authentication_classes = [SessionAuthentication]
     permission_classes = [AllowAny]
     throttle_classes = [RegisterThrottle]
 
     def post(self, request):
+
         if request.user.is_authenticated:
+
             return Response({
-                "detail": "Vous êtes déjà connecté."
+                "detail": (
+                    "Vous êtes déjà connecté."
+                ),
             }, status=400)
 
-        serializer = RegisterSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        serializer = RegisterSerializer(
+            data=request.data,
+        )
 
-        user = serializer.save()
+        serializer.is_valid(
+            raise_exception=True,
+        )
+
+        generic_response = {
+            "verification_required": True,
+
+            "detail": (
+                "Si les informations fournies "
+                "permettent de créer un compte, "
+                "un e-mail de vérification pourra "
+                "vous être envoyé. "
+                "Si vous possédez déjà un compte, "
+                "vous pouvez vous connecter ou "
+                "réinitialiser votre mot de passe."
+            ),
+        }
 
         try:
+
+            user = serializer.save()
+
+        except RegistrationUnavailable:
+
+            # Réduit certaines différences de temps
+            # de réponse entre les inscriptions
+            # acceptées et les adresses indisponibles.
+
+            make_password(
+                serializer.validated_data["password"],
+            )
+
+            return Response(
+                generic_response,
+                status=202,
+            )
+
+        try:
+
             reserved = reserve_cooldown(
                 verification_cooldown_key(user.email),
                 timeout=60,
             )
 
         except SecurityUnavailable:
+
             reserved = False
 
         delivered = (
@@ -142,16 +193,18 @@ class RegisterView(APIView):
             else False
         )
 
-        return Response({
-            "verification_required": True,
-            "email_sent": delivered,
-            "detail": (
-                "Un e-mail de vérification vous a été envoyé."
-                if delivered else
-                "Compte créé. L'envoi a échoué. "
-                "Vous pouvez demander un nouveau lien."
-            ),
-        }, status=201)
+        if not delivered:
+
+            logger.warning(
+                "Registration verification email "
+                "not delivered: user_id=%s",
+                user.pk,
+            )
+
+        return Response(
+            generic_response,
+            status=202,
+        )
 
 
 @method_decorator(never_cache, name="dispatch")

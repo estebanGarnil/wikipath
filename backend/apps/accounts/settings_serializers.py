@@ -1,13 +1,8 @@
 
-from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
-
 from rest_framework import serializers
 
 from .serializers import normalize_email
-
-
-User = get_user_model()
+from .validators import validate_account_username
 
 
 class CurrentPasswordSerializer(serializers.Serializer):
@@ -27,26 +22,8 @@ class ChangeUsernameSerializer(CurrentPasswordSerializer):
     )
 
     def validate_username(self, value):
-        value = User.normalize_username(value)
 
-        if "@" in value:
-            raise serializers.ValidationError(
-                "Le pseudonyme ne peut pas contenir @."
-            )
-
-        try:
-            User._meta.get_field("username").clean(
-                value,
-                User(),
-            )
-
-        except ValidationError as exc:
-            raise serializers.ValidationError(
-                exc.messages
-            ) from exc
-
-        return value
-
+        return validate_account_username(value)
 
 class ChangeEmailSerializer(CurrentPasswordSerializer):
 
