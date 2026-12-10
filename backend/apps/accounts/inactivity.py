@@ -172,6 +172,7 @@ def send_inactivity_warning(user, profile, now):
 
     try:
         delivered = send_account_email(
+            category="inactivity",
             subject=(
                 "Wikipath — Votre compte est inactif"
             ),

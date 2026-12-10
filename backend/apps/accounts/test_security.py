@@ -69,17 +69,29 @@ class AccountSecurityTests(TestCase):
         )
 
     def test_hourly_email_limit(self):
-        for _ in range(3):
-            self.assertTrue(reserve_email_slot())
 
-        self.assertFalse(reserve_email_slot())
+        for _ in range(3):
+
+            self.assertTrue(
+                reserve_email_slot("verification")
+            )
+
+        self.assertFalse(
+            reserve_email_slot("verification")
+        )
 
     @override_settings(AUTH_EMAIL_HOURLY_LIMIT=100)
     def test_daily_email_limit(self):
-        for _ in range(5):
-            self.assertTrue(reserve_email_slot())
 
-        self.assertFalse(reserve_email_slot())
+        for _ in range(5):
+
+            self.assertTrue(
+                reserve_email_slot("verification")
+            )
+
+        self.assertFalse(
+            reserve_email_slot("verification")
+        )
 
     def test_cache_failure_rejects_attempt(self):
         with patch.object(

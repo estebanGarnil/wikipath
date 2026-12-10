@@ -112,6 +112,7 @@ def send_email_change_confirmation(
     )
 
     return send_account_email(
+        category="security",
         subject="Wikipath — Confirmez votre nouvelle adresse",
         message=message,
         from_email=settings.DEFAULT_FROM_EMAIL,
@@ -133,6 +134,7 @@ def send_email_change_notification(user, old_email):
     )
 
     return send_account_email(
+        category="security",
         subject="Wikipath — Adresse e-mail modifiée",
         message=message,
         from_email=settings.DEFAULT_FROM_EMAIL,

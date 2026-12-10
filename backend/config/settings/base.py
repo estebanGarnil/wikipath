@@ -226,6 +226,24 @@ LOGIN_ATTEMPT_WINDOW = 15 * 60
 
 AUTH_EMAIL_HOURLY_LIMIT = 30
 AUTH_EMAIL_DAILY_LIMIT = 100
+AUTH_EMAIL_CATEGORY_LIMITS = {
+    "verification": {
+        "hourly": 10,
+        "daily": 35,
+    },
+    "recovery": {
+        "hourly": 8,
+        "daily": 25,
+    },
+    "security": {
+        "hourly": 8,
+        "daily": 30,
+    },
+    "inactivity": {
+        "hourly": 4,
+        "daily": 10,
+    },
+}
 
 # Account lifecycle
 
@@ -245,4 +263,4 @@ INACTIVITY_WARNING_MONTHS = 11
 INACTIVITY_DELETION_MONTHS = 12
 INACTIVITY_GRACE_DAYS = 30
 
-INACTIVITY_MAX_WARNINGS_PER_RUN = 10
+INACTIVITY_MAX_WARNINGS_PER_RUN = 4

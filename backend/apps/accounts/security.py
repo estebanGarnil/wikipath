@@ -194,19 +194,61 @@ def allow_login_attempt(
     )
 
 
-def reserve_email_slot():
 
-    if not consume_limit(
-        scope="smtp-hourly",
-        identity="global",
-        limit=settings.AUTH_EMAIL_HOURLY_LIMIT,
-        window=3600,
-    ):
-        return False
+def reserve_email_slot(category):
+    """
+    Réserve un envoi SMTP dans les quotas
+    de sa catégorie et les quotas globaux.
 
-    return consume_limit(
-        scope="smtp-daily",
-        identity="global",
-        limit=settings.AUTH_EMAIL_DAILY_LIMIT,
-        window=86400,
-    )
+    Les quotas correspondent à des tentatives
+    d'envoi et non aux messages effectivement reçus.
+    """
+
+    categories = settings.AUTH_EMAIL_CATEGORY_LIMITS
+
+    if category not in categories:
+
+        raise ValueError(
+            f"Catégorie SMTP inconnue : {category}"
+        )
+
+    limits = categories[category]
+
+    checks = [
+        (
+            "smtp-category-hourly",
+            category,
+            limits["hourly"],
+            3600,
+        ),
+        (
+            "smtp-category-daily",
+            category,
+            limits["daily"],
+            86400,
+        ),
+        (
+            "smtp-hourly",
+            "global",
+            settings.AUTH_EMAIL_HOURLY_LIMIT,
+            3600,
+        ),
+        (
+            "smtp-daily",
+            "global",
+            settings.AUTH_EMAIL_DAILY_LIMIT,
+            86400,
+        ),
+    ]
+
+    for scope, identity, limit, window in checks:
+
+        if not consume_limit(
+            scope=scope,
+            identity=identity,
+            limit=limit,
+            window=window,
+        ):
+            return False
+
+    return True

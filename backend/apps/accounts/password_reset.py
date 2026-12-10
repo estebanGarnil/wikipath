@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .emails import send_password_reset_email
+from .password_security import notify_security_change
 from .models import UserProfile
 from .serializers import (
     PasswordResetRequestSerializer,
@@ -191,7 +192,15 @@ class PasswordResetConfirmView(APIView):
 
             user.set_password(data["password"])
             user.save(update_fields=["password"])
+
             mark_account_activity(profile)
+
+            transaction.on_commit(
+                lambda: notify_security_change(
+                    user,
+                    "password_reset",
+                )
+            )
 
         return Response({
             "reset": True,

@@ -1,9 +1,10 @@
 
 from django.conf import settings
-from django.core.mail import send_mail
+from apps.accounts.emails import send_account_email
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
+
 
 
 class Command(BaseCommand):
@@ -35,7 +36,8 @@ class Command(BaseCommand):
         )
 
         try:
-            sent = send_mail(
+            sent = send_account_email(
+                category="security",
                 subject="Wikipath — Test de messagerie",
                 message=(
                     "Bonjour,\n\n"

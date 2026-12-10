@@ -41,44 +41,85 @@ from .account_access import (
 logger = logging.getLogger(__name__)
 
 
+
 def notify_security_change(user, action):
+
+    notifications = {
+        "password": {
+            "subject": (
+                "Wikipath — Votre mot de passe "
+                "a été modifié"
+            ),
+            "description": (
+                "Le mot de passe associé à votre "
+                "compte Wikipath vient d'être modifié "
+                "depuis les paramètres du compte."
+            ),
+        },
+
+        "password_reset": {
+            "subject": (
+                "Wikipath — Votre mot de passe "
+                "a été réinitialisé"
+            ),
+            "description": (
+                "Le mot de passe associé à votre "
+                "compte Wikipath vient d'être "
+                "réinitialisé à l'aide d'un lien "
+                "de récupération. Vos anciennes "
+                "sessions ont été invalidées."
+            ),
+        },
+
+        "sessions": {
+            "subject": (
+                "Wikipath — Vos autres sessions "
+                "ont été invalidées"
+            ),
+            "description": (
+                "Une demande de déconnexion "
+                "de vos autres sessions Wikipath "
+                "a été effectuée."
+            ),
+        },
+    }
+
+    if action not in notifications:
+
+        raise ValueError(
+            f"Notification de sécurité inconnue : {action}"
+        )
+
     if not user.email:
-        return
+        return False
 
-    if action == "password":
-        subject = (
-            "Wikipath — Votre mot de passe a été modifié"
-        )
+    notification = notifications[action]
 
-        description = (
-            "Le mot de passe associé à votre compte "
-            "Wikipath vient d'être modifié."
-        )
-
-    else:
-        subject = (
-            "Wikipath — Vos autres sessions ont été invalidées"
-        )
-
-        description = (
-            "Une demande de déconnexion de vos autres "
-            "sessions Wikipath a été effectuée."
-        )
+    subject = notification["subject"]
+    description = notification["description"]
 
     message = (
         f"Bonjour {user.get_username()},\n\n"
         f"{description}\n\n"
-        "Si vous n'êtes pas à l'origine de cette action, "
-        "nous vous recommandons de réinitialiser "
-        "votre mot de passe.\n\n"
+
+        "Si vous êtes à l'origine de cette action, "
+        "aucune intervention n'est nécessaire.\n\n"
+
+        "Dans le cas contraire, nous vous recommandons "
+        "de réinitialiser votre mot de passe et de "
+        "contacter l'équipe Wikipath.\n\n"
+
         f"{settings.PUBLIC_ORIGIN}\n\n"
-        "Vous pouvez également nous contacter à "
-        "contact@explorewikipath.com.\n\n"
+
+        "Contact : contact@explorewikipath.com\n\n"
+
         "Wikipath"
     )
 
     try:
+
         delivered = send_account_email(
+            category="security",
             subject=subject,
             message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
@@ -87,6 +128,7 @@ def notify_security_change(user, action):
         )
 
         if delivered != 1:
+
             logger.warning(
                 "Security notification not delivered: "
                 "user_id=%s action=%s",
@@ -94,14 +136,21 @@ def notify_security_change(user, action):
                 action,
             )
 
+            return False
+
+        return True
+
     except Exception as exc:
+
         logger.warning(
             "Security notification failed: "
-            "user_id=%s error=%s",
+            "user_id=%s action=%s error=%s",
             user.pk,
+            action,
             type(exc).__name__,
         )
 
+        return False
 
 def unavailable_account():
     return Response({
