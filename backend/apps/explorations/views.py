@@ -21,6 +21,10 @@ from apps.accounts.account_access import (
     lock_active_actor,
     mark_account_activity,
 )
+from apps.accounts.activity_throttles import (
+    ExplorationCreateThrottle,
+    ExplorationVisitThrottle,
+)
 
 class ExplorationPagination(PageNumberPagination):
     page_size = 20
@@ -30,6 +34,7 @@ class ExplorationPagination(PageNumberPagination):
 class ExplorationListCreateView(GraphAPIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ExplorationCreateThrottle]
 
     def get(self, request):
         queryset = Exploration.objects.filter(
@@ -112,6 +117,7 @@ class ExplorationDetailView(GraphAPIView):
 class ExplorationVisitsView(GraphAPIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ExplorationVisitThrottle]
 
     def get(self, request, exploration_id):
         exploration = get_object_or_404(

@@ -4,7 +4,6 @@ from django.views.decorators.cache import never_cache
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from .duel_serializers import DuelCreateSerializer, DuelJoinSerializer, DuelReadySerializer
@@ -14,11 +13,10 @@ from apps.graph.views import GraphAPIView
 
 from .duel_play import get_duel_state, move_duel, abandon_duel
 from .serializers import GameMoveCreateSerializer
-
-
-class DuelLobbyThrottle(UserRateThrottle):
-    scope = "duel_lobby"
-    rate = "30/min"
+from apps.accounts.activity_throttles import (
+    DuelLobbyThrottle,
+    GameMoveThrottle,
+)
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -93,6 +91,7 @@ class DuelStateView(DuelAPIView):
 class DuelMoveView(GraphAPIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [GameMoveThrottle]
 
     def post(self, request, game_id):
         serializer = GameMoveCreateSerializer(data=request.data)

@@ -23,6 +23,9 @@ from apps.accounts.account_access import (
     lock_active_actor,
     mark_account_activity,
 )
+from apps.accounts.activity_throttles import (
+    LinkTraversalThrottle,
+)
 
 class LinkStatisticsPagination(PageNumberPagination):
     page_size = 20
@@ -32,6 +35,7 @@ class LinkStatisticsPagination(PageNumberPagination):
 class LinkTraversalCreateView(GraphAPIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [LinkTraversalThrottle]
 
     def post(self, request):
         serializer = LinkTraversalCreateSerializer(data=request.data)

@@ -198,3 +198,76 @@ class DuelLobbyTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Game.objects.exists())
+
+
+    def test_active_duel_limit(self):
+
+        for _ in range(3):
+            self.create_room()
+
+        response = self.client.post(
+            "/api/games/duels/",
+            {
+                "game_id": str(uuid.uuid4()),
+                "challenge_id": str(self.challenge.pk),
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            409,
+            response.data,
+        )
+
+        self.assertEqual(
+            Game.objects.count(),
+            3,
+        )
+
+    def test_existing_room_retry_at_limit(self):
+
+        body, room = self.create_room()
+
+        self.create_room()
+        self.create_room()
+
+        response = self.client.post(
+            "/api/games/duels/",
+            body,
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            200,
+            response.data,
+        )
+
+        self.assertEqual(
+            response.data["game"]["id"],
+            room["game"]["id"],
+        )
+
+    def test_finished_room_releases_capacity(self):
+
+        _, room = self.create_room()
+
+        self.create_room()
+        self.create_room()
+
+        Game.objects.filter(
+            pk=room["game"]["id"],
+        ).update(
+            status=Game.Status.CANCELLED,
+            finished_at=timezone.now(),
+        )
+
+        self.create_room()
+
+        self.assertEqual(
+            Game.objects.filter(
+                status=Game.Status.WAITING,
+            ).count(),
+            3,
+        )

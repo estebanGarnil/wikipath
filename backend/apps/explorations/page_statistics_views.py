@@ -20,6 +20,9 @@ from apps.accounts.account_access import (
     lock_active_actor,
     mark_account_activity,
 )
+from apps.accounts.activity_throttles import (
+    PageVisitThrottle,
+)
 
 
 class PageStatisticsPagination(PageNumberPagination):
@@ -30,6 +33,7 @@ class PageStatisticsPagination(PageNumberPagination):
 class PageVisitCreateView(GraphAPIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [PageVisitThrottle]
 
     def post(self, request):
         serializer = PageVisitCreateSerializer(data=request.data)

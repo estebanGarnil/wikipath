@@ -12,6 +12,7 @@ from apps.core.neo4j import read_query
 from apps.accounts.account_access import (
     lock_active_actor,
 )
+from django.db import IntegrityError, transaction
 
 class GameConflict(APIException):
     status_code = 409
@@ -156,16 +157,29 @@ def create_solo(*, user, game_id, challenge_id=None):
         seconds=challenge.time_limit_seconds
     )
 
-    game = Game.objects.create(
-        id=game_id,
-        challenge=challenge,
-        created_by=user,
-        mode=Game.Mode.SOLO,
-        status=Game.Status.RUNNING,
-        rules_snapshot=rules,
-        started_at=started_at,
-        deadline_at=deadline_at,
-    )
+    try:
+        with transaction.atomic():
+
+            game = Game.objects.create(
+                id=game_id,
+                challenge=challenge,
+                created_by=user,
+                mode=Game.Mode.SOLO,
+                status=Game.Status.RUNNING,
+                rules_snapshot=rules,
+                started_at=started_at,
+                deadline_at=deadline_at,
+            )
+
+    except IntegrityError as exc:
+
+        if Game.objects.filter(pk=game_id).exists():
+
+            raise GameConflict(
+                "Cet identifiant de partie est déjà utilisé."
+            ) from exc
+
+        raise
 
     participant = GameParticipant.objects.create(
         game=game,

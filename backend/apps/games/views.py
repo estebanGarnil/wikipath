@@ -13,6 +13,10 @@ from .serializers import (
     GameSerializer,
     SoloCreateSerializer,
 )
+from apps.accounts.activity_throttles import (
+    SoloCreateThrottle,
+    GameMoveThrottle,
+)
 from .services import create_solo, get_solo, get_solo_leaderboard
 
 from apps.graph.views import GraphAPIView
@@ -78,6 +82,7 @@ class ChallengeListView(APIView):
 class SoloCreateView(APIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [SoloCreateThrottle]
 
     def post(self, request):
         serializer = SoloCreateSerializer(data=request.data)
@@ -115,6 +120,7 @@ class SoloDetailView(APIView):
 class SoloMoveView(GraphAPIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
+    throttle_classes = [GameMoveThrottle]
 
     def post(self, request, game_id):
         serializer = GameMoveCreateSerializer(data=request.data)

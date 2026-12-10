@@ -46,23 +46,58 @@ def room_payload(game):
         "server_now": timezone.now().isoformat(),
     }
 
+def check_active_duel_limit(user):
+
+    active_count = GameParticipant.objects.filter(
+        user=user,
+        game__mode=Game.Mode.DUEL,
+        game__status__in=[
+            Game.Status.WAITING,
+            Game.Status.RUNNING,
+        ],
+    ).count()
+
+    if active_count >= 3:
+
+        raise GameConflict(
+            "Vous avez déjà trois duels non terminés. "
+            "Terminez ou abandonnez une partie "
+            "avant de continuer."
+        )
+
 
 @transaction.atomic
 def create_duel(*, user, game_id, challenge_id=None):
-    # L'ancien challenge_id est volontairement ignoré, y compris au réessai.
+
     user, _ = lock_active_actor(user)
-    existing = Game.objects.select_for_update().filter(pk=game_id).first()
+
+    existing = (
+        Game.objects.select_for_update()
+        .filter(pk=game_id)
+        .first()
+    )
+
     if existing is not None:
+
         if (
             existing.mode != Game.Mode.DUEL
             or existing.created_by_id != user.pk
-            or not existing.participants.filter(user=user).exists()
+            or not existing.participants.filter(
+                user=user
+            ).exists()
         ):
             raise GameConflict()
+
         return room_payload(existing), False
 
-    # Catalogue validé uniquement. Aucun tirage à partir de pages arbitraires.
-    candidates = Challenge.objects.filter(is_active=True, time_limit_seconds=300)
+    check_active_duel_limit(user)
+
+    # Catalogue validé uniquement.
+    candidates = Challenge.objects.filter(
+        is_active=True,
+        time_limit_seconds=300,
+    )
+
     ids = list(candidates.values_list("pk", flat=True))
     if not ids:
         raise NotFound("Aucun parcours validé n'est disponible.")
@@ -132,6 +167,7 @@ def join_duel(*, user, invite_code):
         raise GameConflict("Ce salon n'accepte plus de joueurs.")
     if game.participants.count() >= 2:
         raise GameConflict("Ce salon est complet.")
+    check_active_duel_limit(user)
     rules = game.rules_snapshot
     GameParticipant.objects.create(
         game=game,
