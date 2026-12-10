@@ -3,11 +3,17 @@ import logging
 import time
 
 from django.conf import settings
-from django.core.cache import cache
 from django.utils.crypto import salted_hmac
 
 from rest_framework.exceptions import APIException
+from django.core.cache import cache, caches
 
+def get_security_cache():
+
+    if "security" in settings.CACHES:
+        return caches["security"]
+
+    return cache
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +78,7 @@ def consume_limit_strict(
     )
 
     try:
+        cache = get_security_cache()
         for _ in range(3):
 
             if cache.add(
@@ -140,6 +147,8 @@ def reserve_cooldown(key, timeout):
     """
 
     try:
+        cache = get_security_cache()
+
         return cache.add(
             key,
             True,

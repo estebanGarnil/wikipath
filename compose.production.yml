@@ -21,6 +21,7 @@ x-app-env: &app-env
   NEO4J_DATABASE: neo4j
   REDIS_URL: redis://redis:6379/0
   REDIS_CACHE_URL: redis://redis-cache:6379/0
+  REDIS_SECURITY_URL: redis://redis-security:6379/0
   ASGI_THREADS: "8"
   EMAIL_HOST: ${EMAIL_HOST:?Variable obligatoire}
   EMAIL_PORT: ${EMAIL_PORT:-465}
@@ -140,6 +141,32 @@ services:
       retries: 15
     logging: *logging
 
+  redis-security:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_security_data:/data
+    networks: [data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging: *logging
+
   neo4j:
     image: neo4j:5.26-community
     restart: unless-stopped
@@ -180,6 +207,8 @@ services:
       redis:
         condition: service_healthy
       redis-cache:
+        condition: service_healthy
+      redis-security:
         condition: service_healthy
 
   backend:
@@ -250,3 +279,4 @@ volumes:
   neo4j_data: {}
   neo4j_logs: {}
   staticfiles: {}
+  redis_security_data: {}

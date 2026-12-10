@@ -133,6 +133,19 @@ CACHES = {
     },
 }
 
+CACHES["security"] = {
+    "BACKEND": (
+        "django.core.cache.backends.redis.RedisCache"
+    ),
+    "LOCATION": required_env("REDIS_SECURITY_URL"),
+    "KEY_PREFIX": "wikipath-security",
+    "TIMEOUT": 300,
+    "OPTIONS": {
+        "socket_connect_timeout": 5,
+        "socket_timeout": 5,
+    },
+}
+
 # Les sessions restent dans PostgreSQL.
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
 
