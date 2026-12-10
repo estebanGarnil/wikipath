@@ -12,6 +12,7 @@ from django.utils.decorators import method_decorator
 from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
+from .security import reserve_cooldown
 
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
@@ -78,9 +79,8 @@ class PasswordResetRequestView(APIView):
 
         email = serializer.validated_data["email"]
 
-        if not cache.add(
+        if not reserve_cooldown(
             reset_cooldown_key(email),
-            True,
             timeout=300,
         ):
             return generic_request_response()

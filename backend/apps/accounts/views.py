@@ -6,7 +6,6 @@ from django.contrib.auth import (
     logout,
 )
 from django.core import signing
-from django.core.cache import cache
 from django.db import transaction
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -39,7 +38,15 @@ from .tokens import (
     check_verification_state,
     decode_verification_token,
 )
-from .security import allow_login_attempt
+from .security import (
+    SecurityUnavailable,
+    allow_login_attempt,
+    reserve_cooldown,
+    window_remaining,
+)
+
+from .throttles import get_client_ip
+from django.conf import settings
 
 User = get_user_model()
 
@@ -117,13 +124,20 @@ class RegisterView(APIView):
 
         user = serializer.save()
 
-        cache.add(
-            verification_cooldown_key(user.email),
-            True,
-            timeout=60,
-        )
+        try:
+            reserved = reserve_cooldown(
+                verification_cooldown_key(user.email),
+                timeout=60,
+            )
 
-        delivered = try_send_verification_email(user)
+        except SecurityUnavailable:
+            reserved = False
+
+        delivered = (
+            try_send_verification_email(user)
+            if reserved
+            else False
+        )
 
         return Response({
             "verification_required": True,
@@ -231,9 +245,8 @@ class ResendVerificationView(APIView):
             )
         }
 
-        if not cache.add(
+        if not reserve_cooldown(
             verification_cooldown_key(email),
-            True,
             timeout=60,
         ):
             return Response(response, status=202)
@@ -283,14 +296,27 @@ class LoginView(APIView):
             else f"unknown:{identifier.lower()}"
         )
 
-        if not allow_login_attempt(identity):
-            return Response({
-                "detail": (
-                    "Trop de tentatives de connexion. "
-                    "Veuillez réessayer ultérieurement."
-                ),
-            }, status=429)
-
+        if not allow_login_attempt(
+            identity,
+            client_ip=get_client_ip(request),
+            strict=True,
+        ):
+            return Response(
+                {
+                    "detail": (
+                        "Trop de tentatives de connexion. "
+                        "Veuillez réessayer ultérieurement."
+                    ),
+                },
+                status=429,
+                headers={
+                    "Retry-After": str(
+                        window_remaining(
+                            settings.LOGIN_ATTEMPT_WINDOW,
+                        )
+                    ),
+                },
+            )
         invalid_response = {
             "detail": (
                 "Identifiants incorrects ou compte non activé."

@@ -26,7 +26,7 @@ from .personal_data import (
     export_personal_data,
 )
 
-from .security import consume_limit
+from .security import consume_limit_strict
 
 from .settings_serializers import (
     CurrentPasswordSerializer,
@@ -110,7 +110,7 @@ class PersonalDataExportView(APIView):
             ):
                 return incorrect_password()
 
-            if not consume_limit(
+            if not consume_limit_strict(
                 scope="personal-data-export",
                 identity=f"user:{user.pk}",
                 limit=3,

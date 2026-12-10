@@ -10,6 +10,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 
+
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -22,7 +23,11 @@ from .email_change import (
     send_email_change_notification,
 )
 from .models import UserProfile
-from .security import consume_limit, security_key
+from .security import (
+    consume_limit_strict,
+    reserve_cooldown,
+    security_key,
+)
 from .settings_serializers import (
     ChangeEmailSerializer,
     ChangeUsernameSerializer,
@@ -66,7 +71,7 @@ def serialize_settings(user, profile):
 
 
 def modification_limit(user):
-    return consume_limit(
+    return consume_limit_strict(
         scope="account-modification",
         identity=f"user:{user.pk}",
         limit=10,
@@ -241,7 +246,7 @@ class ChangeEmailView(APIView):
                 ),
             }, status=400)
 
-        if not consume_limit(
+        if not consume_limit_strict(
             scope="email-change-request",
             identity=f"user:{user.pk}",
             limit=3,
@@ -270,9 +275,8 @@ class ChangeEmailView(APIView):
             new_email,
         )
 
-        if not cache.add(
+        if not reserve_cooldown(
             cooldown_key,
-            True,
             timeout=300,
         ):
             return Response(
