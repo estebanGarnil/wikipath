@@ -2,10 +2,12 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig(() => {
-  const target = process.env.BOILR_API_PROXY_TARGET || "http://backend:8000"
+  const target = process.env.API_PROXY_TARGET || 'http://backend:8000'
+
   if (target && !/^https?:\/\//.test(target)) {
-    throw new Error('BOILR_API_PROXY_TARGET must start with http:// or https://')
+    throw new Error('API_PROXY_TARGET must start with http:// or https://')
   }
+
   return {
     plugins: [vue()],
     server: {

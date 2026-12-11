@@ -69,7 +69,7 @@ services:
     ports:
     - 127.0.0.1:5173:5173
     environment:
-      BOILR_API_PROXY_TARGET: http://backend:8000
+      API_PROXY_TARGET: http://backend:8000
   redis:
     image: redis:7-alpine
     restart: unless-stopped
